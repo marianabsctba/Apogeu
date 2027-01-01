@@ -1,0 +1,68 @@
+:root { --fundo: #0b090c; --vidro: rgba(13, 10, 14, .66); --traco: rgba(236, 222, 222, .14); --texto: #f1ebe6; --fraco: #b3a8a8; --rosa: #e39bb0; --rosa2: #b9647c; --ambar: #f0b45a; --perigo: #ff6f61; --bom: #9fce9b; --fonte: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: var(--fundo); color: var(--texto); font: 400 15px/1.45 var(--fonte); overscroll-behavior: none; }
+#tela { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#tela:active { cursor: grabbing; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 1px solid var(--traco); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+button:hover { border-color: var(--rosa); color: #fff; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--rosa); outline-offset: 2px; }
+.forte { background: linear-gradient(180deg, #eaa6b9, #b9647c); color: #1b0c11; border-color: transparent; font-weight: 600; }
+.forte:hover { color: #000; filter: brightness(1.08); }
+kbd { font: inherit; font-size: 11px; color: var(--fraco); margin-left: 4px; }
+a { color: var(--rosa); }
+
+#inicio { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 8vmin 9vw; background: linear-gradient(90deg, rgba(8, 6, 9, .88), rgba(8, 6, 9, .35) 55%, transparent); z-index: 20; overflow: auto; }
+#inicio h1 { font-size: clamp(64px, 13vw, 168px); line-height: .86; font-weight: 300; letter-spacing: -.035em; background: linear-gradient(160deg, #fff4f1 20%, #e7a5b7 60%, #8d4a5e); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: .08em; }
+#inicio > p { font-size: clamp(17px, 1.7vw, 22px); max-width: 30ch; }
+#entrar { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; max-width: 660px; }
+#entrar button { padding: 13px 20px; text-align: left; max-width: 300px; }
+#entrar button b { display: block; font-size: 18px; } #entrar button small { display: block; opacity: .8; font-size: 13.5px; line-height: 1.35; }
+#inicio footer { color: var(--fraco); font-size: 13px; }
+
+#onde { position: fixed; top: 16px; left: 18px; text-shadow: 0 1px 6px #000a; }
+#onde h2 { font-weight: 400; font-size: 25px; line-height: 1.1; } #onde p { color: #ddd2d0; font-size: 13.5px; }
+#tempo { display: inline-flex; align-items: center; gap: 4px; margin-top: 7px; background: var(--vidro); border-radius: 9px; padding: 2px; }
+#tempo button { border: 0; padding: 4px 11px; } #ritmo { min-width: 82px; text-align: center; font-variant-numeric: tabular-nums; }
+#fase { margin-top: 7px; color: var(--rosa) !important; max-width: 34ch; background: var(--vidro); border-radius: 9px; padding: 5px 10px; width: fit-content; } #fase:empty { display: none; }
+#acoes { position: fixed; top: 16px; right: 16px; display: flex; flex-direction: column; gap: 6px; width: 158px; }
+#acoes button { background: var(--vidro); text-align: left; backdrop-filter: blur(6px); display: flex; justify-content: space-between; }
+#n-missoes { color: var(--fraco); }
+#gente { position: fixed; left: 14px; bottom: 14px; width: 436px; }
+#rostos { width: 436px; height: 112px; display: block; }
+#nomes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+#nomes button { border: 0; border-radius: 0 0 7px 7px; background: var(--vidro); padding: 3px 7px 5px; text-align: left; font-size: 13px; line-height: 1.25; margin-top: -1px; }
+#nomes small { display: block; color: var(--fraco); font-variant-numeric: tabular-nums; } #nomes .mal small { color: var(--ambar); } #nomes .pior small { color: var(--perigo); }
+#painel { position: fixed; bottom: 14px; left: 50%; translate: -50% 0; display: grid; grid-template-columns: 118px 140px 118px; gap: 0 14px; align-items: center; background: var(--vidro); border-radius: 16px; padding: 10px 16px 12px; backdrop-filter: blur(8px); }
+#painel dl:last-of-type { text-align: right; } #painel dt { color: var(--fraco); font-size: 12px; } #painel dd { margin: 0 0 5px; font-size: 18px; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#bola { width: 140px; height: 140px; }
+#motor { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; margin-top: 4px; font-size: 13px; color: var(--fraco); } #motor output { min-width: 96px; text-align: right; font-variant-numeric: tabular-nums; color: var(--texto); }
+input[type=range] { flex: 1; accent-color: var(--rosa); min-width: 0; }
+#modos { grid-column: 1 / -1; display: flex; gap: 4px; margin-top: 7px; } #modos button { flex: 1; padding: 3px 2px; font-size: 12.5px; border-radius: 6px; } [aria-pressed=true] { background: rgba(227, 155, 176, .22); border-color: var(--rosa) !important; }
+.alerta { color: var(--ambar); } .perigo { color: var(--perigo); }
+#falas { position: fixed; left: 50%; translate: -50% 0; top: 18px; width: min(540px, calc(100vw - 400px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 5; }
+#falas p { background: var(--vidro); border-radius: 10px; padding: 8px 13px; animation: entra .3s; text-wrap: pretty; } #falas b { color: var(--rosa); font-weight: 600; margin-right: 6px; } #falas .perigo { background: rgba(90, 16, 14, .8); color: #fff; }
+@keyframes entra { from { opacity: 0; transform: translateY(-8px); } }
+#marcas { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#marcas button { position: absolute; left: 0; top: 0; border: 0; padding: 2px 4px; font-size: 13px; white-space: nowrap; text-shadow: 0 0 5px #000, 0 1px 2px #000; pointer-events: auto; display: flex; gap: 6px; align-items: center; color: #e9dfdb; }
+#marcas button::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--rosa); flex: none; } #marcas .lugar::before { background: none; border: 1.5px solid var(--ambar); width: 8px; height: 8px; } #marcas .nave { color: var(--rosa); font-weight: 600; } #marcas .alvo { color: #fff; } #marcas .alvo::before { box-shadow: 0 0 0 3px rgba(227, 155, 176, .4); }
+#ficha { position: fixed; right: 190px; top: 16px; width: 316px; max-height: calc(100vh - 250px); overflow: auto; background: rgba(13, 10, 14, .84); border-radius: 14px; padding: 16px 18px; backdrop-filter: blur(10px); z-index: 6; }
+#ficha h3, dialog h3 { font-weight: 400; font-size: 23px; line-height: 1.15; margin-bottom: 6px; text-wrap: balance; } #ficha p { margin-bottom: 9px; } .fraco { color: var(--fraco); font-size: 13.5px; }
+#ficha table { width: 100%; border-collapse: collapse; margin: 4px 0 11px; font-size: 14px; } #ficha td { padding: 4px 0; border-top: 1px solid var(--traco); } #ficha td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.linha { display: flex; gap: 8px; flex-wrap: wrap; } .barra { height: 4px; border-radius: 2px; background: var(--traco); overflow: hidden; } .barra i { display: block; height: 100%; background: var(--bom); }
+dialog { margin: auto; width: min(620px, 94vw); max-height: 88vh; overflow: auto; border: 1px solid var(--traco); border-radius: 18px; background: #120e13; color: var(--texto); padding: 22px 24px; } dialog::backdrop { background: rgba(5, 3, 6, .55); }
+dialog p { margin-bottom: 11px; } .fim { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.lista { display: grid; gap: 5px; margin: 10px 0; } .lista button { text-align: left; display: grid; gap: 1px; } .lista small { color: var(--fraco); } .lista li { list-style: none; } .lista.dois { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); } .luas { padding-left: 0; } .lista .lua { margin-left: 16px; }
+ul.lista { padding: 0; } .missao { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--traco); } .missao small { grid-column: 2; color: var(--fraco); } .missao.feita { color: var(--bom); }
+.teclas { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; font-size: 14px; } .teclas dt { color: var(--rosa); } .teclas dd { margin: 0; }
+#janela { position: fixed; inset: 0; pointer-events: none; background: url(../janela.svg) center / 100% 100% no-repeat; }
+#toque { display: none; }
+.pe #bola, .pe #motor, .pe #modos, .pe #painel dl > :nth-child(n+5), .pe #painel dl:first-of-type > :nth-child(n+3) { display: none; } .pe #painel { grid-template-columns: auto auto; gap: 0 26px; padding: 8px 18px 4px; }
+@media (pointer: coarse) { #toque { display: block; } #manche { position: fixed; left: 22px; bottom: 176px; width: 112px; height: 112px; border-radius: 50%; background: rgba(13, 10, 14, .4); border: 1px solid var(--traco); touch-action: none; } #manche i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgba(227, 155, 176, .55); } #bot-toque { position: fixed; right: 18px; bottom: 190px; display: flex; flex-direction: column; gap: 8px; } #bot-toque button { background: var(--vidro); min-width: 64px; min-height: 46px; } kbd { display: none; } }
+@media (max-width: 1330px) { #gente { bottom: auto; top: 148px; width: 64px; } #rostos { width: 64px; height: 360px; } #nomes { display: none; } #ficha { right: 12px; left: 12px; width: auto; top: auto; bottom: 200px; max-height: 42vh; } #falas { top: auto; bottom: 244px; width: min(540px, 88vw); } }
+@media (max-width: 620px) { #acoes { width: 122px; top: 10px; right: 8px; gap: 4px; font-size: 13px; } #acoes button { padding: 6px 9px; } #onde { top: 10px; left: 12px; max-width: calc(100vw - 150px); } #onde h2 { font-size: 20px; } #painel { width: calc(100vw - 16px); grid-template-columns: 1fr 96px 1fr; bottom: 8px; padding: 8px 12px; } #bola { width: 96px; height: 96px; } #painel dd { font-size: 15px; } #modos { display: none; } #manche { left: 90px; } #inicio { background: linear-gradient(0deg, rgba(8, 6, 9, .9), rgba(8, 6, 9, .35)); justify-content: flex-end; } }
+@media (prefers-reduced-motion: reduce) { #falas p { animation: none; } }
+@media (max-width: 1330px) { .pe #falas { bottom: 122px; } }
+@media (max-height: 520px) { #gente { top: 112px; width: 46px; } #rostos { width: 46px; height: calc(100vh - 122px); } #acoes { gap: 3px; } #acoes button { padding: 4px 9px; font-size: 13px; } #painel { width: min(400px, 52vw); grid-template-columns: 1fr 104px 1fr; padding: 6px 12px; bottom: 6px; } #modos { display: none; } #bola { width: 104px; height: 104px; } #manche { left: 74px; bottom: 16px; } #bot-toque { bottom: 14px; } #falas { bottom: auto; top: 10px; width: 44vw; } }

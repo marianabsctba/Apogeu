@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Apogeu, simulador de voo espacial</title>
+<meta name="description" content="Decole de Alcântara, viaje pelo sistema solar em escala real, caminhe em outros mundos e cuide do corpo da tripulação. Jogo grátis no navegador.">
+<meta property="og:title" content="Apogeu, simulador de voo espacial"><meta property="og:description" content="O sistema solar em escala real, com física de verdade e uma tripulação que sente o voo."><meta property="og:image" content="https://marianabsctba.github.io/Apogeu/capa.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b090c">
+<link rel="icon" href="icone.svg" type="image/svg+xml"><link rel="stylesheet" href="css/apogeu.css">
+</head>
+<body>
+<canvas id="tela" aria-label="Vista da nave"></canvas>
+<div id="marcas" aria-hidden="true"></div>
+<div id="janela" hidden></div>
+
+<div id="hud" hidden>
+  <header id="onde"><h2 id="lugar"></h2><p id="data"></p><div id="tempo"><button data-a="lento" aria-label="Tempo mais lento">◂</button><output id="ritmo">1×</output><button data-a="rapido" aria-label="Tempo mais rápido">▸</button></div><p id="fase"></p></header>
+  <nav id="acoes">
+    <button data-a="orbitar" id="b-orbitar">Entrar em órbita</button><button data-a="viajar">Viajar</button><button data-a="pousar" id="b-pousar">Pousar</button><button data-a="sair" id="b-sair">Sair da nave</button><button data-a="dia" id="b-dia">Esperar o sol</button>
+    <button data-a="mapa">Mapa <kbd>M</kbd></button><button data-a="camera">Câmera <kbd>V</kbd></button><button data-a="missoes">Missões <span id="n-missoes"></span></button><button data-a="menu">Menu <kbd>Esc</kbd></button>
+  </nav>
+  <section id="gente" aria-label="Tripulação"><canvas id="rostos"></canvas><div id="nomes"></div></section>
+  <section id="painel" aria-label="Painel de voo">
+    <dl><dt id="t-alt">Altura</dt><dd id="alt"></dd><dt>Sobe / desce</dt><dd id="vz"></dd><dt>Ponto alto</dt><dd id="ap"></dd></dl>
+    <canvas id="bola" width="280" height="280" aria-hidden="true"></canvas>
+    <dl><dt id="t-vel">Velocidade</dt><dd id="vel"></dd><dt>Força G</dt><dd id="g"></dd><dt>Ponto baixo</dt><dd id="pe"></dd></dl>
+    <div id="motor"><label for="forca">Motor</label><input id="forca" type="range" min="0" max="100" value="0"><output id="comb"></output></div>
+    <div id="modos"></div>
+  </section>
+  <div id="toque"><div id="manche"><i></i></div><div id="bot-toque"></div></div>
+</div>
+<div id="falas" aria-live="polite"></div>
+<aside id="ficha" hidden></aside>
+<dialog id="caixa"></dialog>
+
+<main id="inicio">
+  <h1>Apogeu</h1>
+  <p>O sistema solar em escala real. Uma nave, quatro pessoas e uma gata a bordo.</p>
+  <div id="entrar"><p id="carrega">Preparando os planetas…</p></div>
+  <footer>Jogo livre, feito no Brasil. <a href="https://github.com/marianabsctba/Apogeu">Código e fontes</a></footer>
+</main>
+<noscript>O jogo precisa de JavaScript ligado.</noscript>
+<script type="module" src="js/principal.js"></script>
+</body>
+</html>
