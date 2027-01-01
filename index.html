@@ -9,6 +9,8 @@
 <meta property="og:title" content="Apogeu, simulador de voo espacial"><meta property="og:description" content="O sistema solar em escala real, com física de verdade e uma tripulação que sente o voo."><meta property="og:image" content="https://marianabsctba.github.io/Apogeu/capa.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0b090c">
 <link rel="icon" href="icone.svg" type="image/svg+xml"><link rel="stylesheet" href="css/apogeu.css">
+<link rel="modulepreload" href="lib/three.core.js"><link rel="modulepreload" href="lib/three.module.js"><link rel="modulepreload" href="js/astros.js"><link rel="modulepreload" href="js/cena.js"><link rel="modulepreload" href="js/ceu.js"><link rel="modulepreload" href="js/gata.js"><link rel="modulepreload" href="js/gente.js"><link rel="modulepreload" href="js/locais.js"><link rel="modulepreload" href="js/malha.js"><link rel="modulepreload" href="js/missoes.js"><link rel="modulepreload" href="js/mundo.js"><link rel="modulepreload" href="js/nave3d.js"><link rel="modulepreload" href="js/piloto.js"><link rel="modulepreload" href="js/planetas.js"><link rel="modulepreload" href="js/principal.js"><link rel="modulepreload" href="js/rede.js"><link rel="modulepreload" href="js/relevo.js"><link rel="modulepreload" href="js/rostos.js"><link rel="modulepreload" href="js/som.js"><link rel="modulepreload" href="js/sombra.glsl.js"><link rel="modulepreload" href="js/traje.js"><link rel="modulepreload" href="js/tripulacao.js"><link rel="modulepreload" href="js/vetor.js">
+<link rel="preload" href="dados/terra.bin.gz" as="fetch" crossorigin><link rel="preload" href="mapas/terra.webp" as="image" type="image/webp" crossorigin><link rel="preload" href="mapas/terra-n.webp" as="image" type="image/webp" crossorigin><link rel="preload" href="mapas/nuvens.webp" as="image" type="image/webp" crossorigin><link rel="preload" href="mapas/luzes.webp" as="image" type="image/webp" crossorigin>
 </head>
 <body>
 <canvas id="tela" aria-label="Vista da nave"></canvas>
@@ -38,7 +40,7 @@
 <main id="inicio">
   <h1>Apogeu</h1>
   <p>O sistema solar em escala real. Uma nave, quatro pessoas e uma gata a bordo.</p>
-  <div id="entrar"><p id="carrega">Preparando os planetas…</p></div>
+  <div id="entrar"><p id="carrega">Montando o sistema solar…<span id="trilho"><i id="barra"></i></span></p></div>
   <footer>Jogo livre, feito no Brasil. <a href="https://github.com/marianabsctba/Apogeu">Código e fontes</a>. Mapas: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br">CC BY 4.0</a>, modificados.</footer>
 </main>
 <noscript>O jogo precisa de JavaScript ligado.</noscript>

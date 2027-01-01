@@ -1,7 +1,8 @@
 // Pantera, a gata de bordo: pelo em camadas, esqueleto simples e opinião sobre tudo.
 import * as T from '../lib/three.module.js';
+import { json, binGz } from './rede.js';
 export async function carregaGata(camadas = 9) {
-  const [f, buf] = await Promise.all([fetch('gente/pantera.json').then((r) => r.json()), fetch('gente/pantera.bin.gz').then((r) => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]);
+  const [f, buf] = await Promise.all([json('gente/pantera.json'), binGz('gente/pantera.bin.gz')]);
   const os = f.ossos.map(([p, pai]) => { const o = new T.Bone(), q = pai < 0 ? [0, 0, 0] : f.ossos[pai][0]; o.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); return o; }); f.ossos.forEach(([, pai], i) => { if (pai >= 0) os[pai].add(os[i]); });
   const g = new T.Group(), geo = new T.BufferGeometry(), P = new Int16Array(buf, ...f.pos), K = new Uint8Array(buf, ...f.sk), pos = Float32Array.from(P, (x) => x / 32767 * 0.5), si = new Uint8Array(f.n * 4), sw = new Float32Array(f.n * 4); for (let i = 0; i < f.n; i++) { const w = K[i * 3 + 2] / 255; si[i * 4] = K[i * 3]; si[i * 4 + 1] = K[i * 3 + 1]; sw[i * 4] = 1 - w; sw[i * 4 + 1] = w; }
   geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(new Int8Array(buf, ...f.nor), 3, true)); geo.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new T.BufferAttribute(sw, 4)); geo.setIndex(new T.BufferAttribute(new Uint16Array(buf, ...f.idx), 1));

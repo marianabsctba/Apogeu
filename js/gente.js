@@ -1,14 +1,15 @@
 // Bustos 3D da tripulação (MakeHuman, CC0): carrega malha, texturas e expressões.
 import * as T from '../lib/three.module.js';
+import { insiste, json, binGz } from './rede.js';
 const COR = {
   iara: { pele: '#eac3a8', cabelo: '#6a5148', roupa: '#7d8db3' },
   davi: { pele: '#fbeadb', cabelo: '#8f8f98', roupa: '#7d8db3', sobrancelha: '#40383a' },
   lucia: { pele: '#ffe6d6', cabelo: '#8a7c7c', roupa: '#7d8db3' },
   teo: { pele: '#fff1ea', cabelo: '#d9a27c', roupa: '#7d8db3' },
 };
-const carregaTex = (u) => new T.TextureLoader().loadAsync(u).then((t) => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; });
+const carregaTex = (u) => insiste(() => new T.TextureLoader().loadAsync(u)).then((t) => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; });
 export async function carregaPessoa(id, { pasta = 'gente/', ext = 'webp' } = {}) {
-  const [info, buf] = await Promise.all([fetch(pasta + id + '.json').then((r) => r.json()), fetch(pasta + id + '.bin').then((r) => r.arrayBuffer())]);
+  const [info, buf] = await Promise.all([json(pasta + id + '.json'), binGz(pasta + id + '.bin.gz')]);
   const grupo = new T.Group(), malhas = [], solto = { value: 0 }, tempo = { value: 0 };
   await Promise.all(info.partes.map(async (p) => {
     const g = new T.BufferGeometry(), nv = p.pos[1] / 3;

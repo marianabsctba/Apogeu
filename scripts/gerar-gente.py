@@ -155,7 +155,7 @@ def faz(s):
             if m > 1e-5:
                 part["morf"][ex] = {"esc": m, "d": poe(np.round(d / m * 32767).astype(np.int16))}
         info["partes"].append(part); print("PARTE", s["id"], n, len(vs), len(idx) // 3, tex, {k: round(v["esc"], 4) for k, v in part["morf"].items()})
-    open(os.path.join(SAIDA, s["id"] + ".bin"), "wb").write(dados); json.dump(info, open(os.path.join(SAIDA, s["id"] + ".json"), "w"))
+    open(os.path.join(SAIDA, s["id"] + ".bin.gz"), "wb").write(__import__("gzip").compress(dados, 9, mtime=0)); json.dump(info, open(os.path.join(SAIDA, s["id"] + ".json"), "w"))
 
 
 for s in GENTE:

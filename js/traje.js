@@ -1,10 +1,11 @@
 // Traje de caminhada: malha do protótipo Mark III (NASA 3D Resources, domínio público), sem o
 // emblema da agência, com articulações nossas para andar, pular e flutuar.
 import * as T from '../lib/three.module.js';
+import { json, binGz } from './rede.js';
 import { bandeira } from './nave3d.js';
 const J = [[0, 0.95, 0], [-0.13, 0.82, 0], [0.13, 0.82, 0], [-0.13, 0.43, 0.0], [0.13, 0.43, 0.0], [-0.24, 1.36, 0.06], [0.24, 1.36, 0.06]], PAI = [-1, 0, 0, 1, 2, 0, 0];
 export async function carregaTraje(pasta = 'gente/') {
-  const [info, buf] = await Promise.all([fetch(pasta + 'traje.json').then((r) => r.json()), fetch(pasta + 'traje.bin.gz').then((r) => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]);
+  const [info, buf] = await Promise.all([json(pasta + 'traje.json'), binGz(pasta + 'traje.bin.gz')]);
   const ossos = J.map((p, i) => { const o = new T.Bone(), q = PAI[i] < 0 ? [0, 0, 0] : J[PAI[i]]; o.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); return o; }); PAI.forEach((p, i) => { if (p >= 0) ossos[p].add(ossos[i]); });
   const raiz = new T.Group(); raiz.add(ossos[0]); raiz.updateMatrixWorld(true); const esq = new T.Skeleton(ossos);
   const mats = { visor: new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.9, roughness: 0.16 }), metal: new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.75, roughness: 0.38 }), tecido: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }) };

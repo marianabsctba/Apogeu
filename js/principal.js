@@ -3,6 +3,7 @@ import { Mundo, NAVE } from './mundo.js';
 import { Piloto } from './piloto.js';
 import { Cena } from './cena.js';
 import { Som } from './som.js';
+import { binGz } from './rede.js';
 import { Rostos } from './rostos.js';
 import { Tripulacao, PESSOAS, radiacao } from './tripulacao.js';
 import { MISSOES, FATOS, PERDA, distLocal } from './missoes.js';
@@ -26,18 +27,37 @@ const cam = { az: 0.7, el: 0.16, d: 0.06, olhaX: 0, olhaY: 0, mapa: 40000, maz: 
 const v = { cam: [0, 0, 0], q: [0, 0, 0, 1], fov: 55, mapa: false, dentro: false, eva: null, exp: 1 };
 
 // ---------- início ----------
+// Monta a primeira cena por trás da cortina: mapas, chão e pintura. Só mostra quando está inteira.
+async function prepara() {
+  const t0 = performance.now(), P = C.planetas; let pintura = 0, maior = 0; C.mudo = true; const olha = () => { m.segue(); camera(0); C.desenha(m, v, 0); };
+  olha(); C.compila().catch((e) => console.error(e)).then(() => { pintura = 1; });
+  for (;;) {
+    const ts = Object.values(P.tex), mapas = ts.filter((t) => t.pronta || t.falhou).length / Math.max(1, ts.length), chao = P.visiveis ? P.visiveis / (P.visiveis + P.faltam) : 0;
+    maior = Math.max(maior, 0.1 + mapas * 0.35 + chao * 0.25 + pintura * 0.3); $('barra').style.transform = `scaleX(${maior})`; if (pintura && mapas === 1 && chao === 1 || performance.now() - t0 > 20000) break;
+    await new Promise((r) => setTimeout(r, 30)); olha();
+  }
+  // Sobe as imagens para a placa de vídeo uma a uma, para o primeiro quadro não engasgar.
+  for (const t of Object.values(P.tex)) if (t.pronta) { C.r.initTexture(t); await new Promise((r) => setTimeout(r)); }
+  C.mudo = false;
+}
+// Mudou de mundo de repente: escurece um instante até o lugar novo estar montado.
+async function cortina() {
+  const t0 = performance.now(), P = C.planetas, c = $('tela').classList; c.add('troca'); await new Promise((r) => setTimeout(r, 120));
+  while (performance.now() - t0 < 2500 && (P.faltam || Object.values(P.tex).some((t) => !t.pronta && !t.falhou))) await new Promise((r) => setTimeout(r, 40)); c.remove('troca');
+}
 async function abre() {
   const teste = document.createElement('canvas').getContext('webgl2'); if (!teste || typeof DecompressionStream === 'undefined') { $('carrega').textContent = 'Este navegador não tem os recursos 3D de que o jogo precisa (WebGL 2). Tente uma versão atual do Chrome, Edge, Firefox ou Safari, com a aceleração de vídeo ligada.'; return; }
   teste.getExtension('WEBGL_lose_context')?.loseContext();
-  const b = new Uint8Array(await new Response((await fetch('dados/terra.bin.gz')).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), n = b.length / 4, px = new Uint8Array(b.length); for (let c = 0; c < 4; c++) for (let i = 0; i < n; i++) px[i * 4 + c] = b[c * n + i];
+  const b = new Uint8Array(await binGz('dados/terra.bin.gz')), n = b.length / 4, px = new Uint8Array(b.length); for (let c = 0; c < 4; c++) for (let i = 0; i < n; i++) px[i * 4 + c] = b[c * n + i];
   const terra = { l: 2048, a: 1024, px }; usaTerra(terra);
-  const celular = matchMedia('(pointer: coarse)').matches; C = new Cena($('tela'), { px: celular ? 1 : Math.min(devicePixelRatio || 1, 1.5), aa: celular ? 2 : 4, passos: celular ? 10 : 14, trab: Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)), pedras: celular ? 700 : 1600 }); C.planetas.terra(terra); C.teto = C.q.px;
+  const celular = matchMedia('(pointer: coarse)').matches; C = new Cena($('tela'), { px: celular ? 1 : Math.min(devicePixelRatio || 1, 1.5), aa: celular ? 2 : 4, passos: celular ? 10 : 14, trab: Math.max(2, Math.min(celular ? 4 : 7, (navigator.hardwareConcurrency || 4) - 2)), pedras: celular ? 700 : 1600 }); C.planetas.terra(terra); C.teto = C.q.px;
   m = new Mundo({ t: paraT(new Date()), altura, seguro: true }); piloto = new Piloto(m); trip = new Tripulacao(); som = new Som(); amanhece(0.42); cam.az = 2.2; cam.el = 0.07; cam.d = 0.075;
+  await prepara(); rostos = new Rostos($('rostos'));
   const s = le(), e = $('entrar'); e.textContent = ''; const bt = (t, x, f, c) => { const k = el('button', c); k.append(el('b', '', t), el('small', '', x)); k.onclick = f; e.append(k); };
-  if (s) bt('Continuar', `${ASTRO[s.m.astro].nome}, ${paraData(s.m.t).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}`, () => { carrega(s); comeca(); }, 'forte');
+  if (s) bt('Continuar', `${ASTRO[s.m.astro].nome}, ${paraData(s.m.t).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}`, () => { carrega(s); comeca(); cortina(); }, 'forte');
   const novo = (livre) => () => { if (s && !confirm('Começar de novo apaga a viagem guardada. Continuar?')) return; m.livre = livre; comeca(true); };
   bt('Exploração', 'Combustível sem fim e atalhos entre planetas. Bom para passear.', novo(true), s ? '' : 'forte'); bt('Realista', 'Tanque de verdade, viagem inteira, sem atalhos.', novo(false));
-  requestAnimationFrame(laco);
+  requestAnimationFrame((t) => { laco(t); document.body.dataset.pronto = '1'; setTimeout(() => C.compila(true).catch((x) => console.error(x)), 1200); });
 }
 function comeca(novo) {
   $('inicio').hidden = true; $('hud').hidden = false; jogando = true; som.acorda(); rostos ||= new Rostos($('rostos')); if (!$('nomes').children.length) montaHud(); cam.az = 0.7; cam.el = 0.14; cam.d = 0.055; C.bandeiras(corpo.bandeiras);
@@ -151,13 +171,13 @@ function abreViagem(a) {
   }, 40); });
 }
 // Atalho do modo exploração: aparece em órbita do destino, do lado do sol.
-function salta(a) { piloto.para(); const n = m.n, s = uni(sub(entre(a, ASTRO.sol, m.t).r, [0, 0, 0])), B = base(a, m.t), r = a.R + a.estac; n.pouso = null; n.astro = a; const lado = uni(soma(s, esc(uni(cruz(B.Y, s)), 0.8))), d = uni(soma(lado, esc(B.Y, 0.12))); n.r = esc(d, r); n.v = esc(uni(cruz(B.Y, d)), Math.sqrt(a.mu / r)); n.w = [0, 0, 0]; m.acel = 0; m.modo = 'pro'; { const Y = uni(n.v), Z = uni(plano(d, Y)); n.q = qBase(cruz(Y, Z), Y, Z); } m.warp = 1; m.g = [0, 0, 0]; m.ga = 0; m.avisa('influencia', { astro: a }); cam.d = 0.05; sairMapa(); guarda(true); }
+function salta(a) { cortina(); piloto.para(); const n = m.n, s = uni(sub(entre(a, ASTRO.sol, m.t).r, [0, 0, 0])), B = base(a, m.t), r = a.R + a.estac; n.pouso = null; n.astro = a; const lado = uni(soma(s, esc(uni(cruz(B.Y, s)), 0.8))), d = uni(soma(lado, esc(B.Y, 0.12))); n.r = esc(d, r); n.v = esc(uni(cruz(B.Y, d)), Math.sqrt(a.mu / r)); n.w = [0, 0, 0]; m.acel = 0; m.modo = 'pro'; { const Y = uni(n.v), Z = uni(plano(d, Y)); n.q = qBase(cruz(Y, Z), Y, Z); } m.warp = 1; m.g = [0, 0, 0]; m.ga = 0; m.avisa('influencia', { astro: a }); cam.d = 0.05; sairMapa(); guarda(true); }
 function abrePouso() {
   const a = m.n.astro; if (a.tipo !== 'rochoso') return diz('Davi', 'Aqui não tem chão para pousar, só nuvem cada vez mais funda.'); if (m.n.pouso) return;
   caixa((d) => { d.append(el('h3', '', 'Pousar ' + em(a))); const l = el('div', 'lista'), vai = (x, nome) => { fecha(); fechaFicha(); m.warpAuto = true; piloto.pousar(x); sairMapa(); diz('Davi', `Descendo ${nome}. Cintos apertados.`); }, b0 = el('button'); b0.append(el('span', '', 'O lugar mais à mão'), el('small', '', 'Desce na rota atual, sem gastar tempo.')); b0.onclick = () => vai(null, 'no caminho'); l.append(b0);
     for (const x of LOCAIS) if (x.astro === a.id) { const b = el('button'); b.append(el('span', '', x.nome), el('small', '', x.texto)); b.onclick = () => m.livre ? caixa((e) => { e.append(el('h3', '', x.nome), el('p', '', x.texto)); rodape(e, ['Pousar num piscar', () => { fecha(); piloto.para(); pousaJa(x); }], ['Descer voando', () => vai(x.d, 'em ' + x.nome), 'forte']); }) : vai(x.d, 'em ' + x.nome); l.append(b); } d.append(l); rodape(d, ['Fechar', fecha]); });
 }
-function pousaJa(x) { const a = ASTRO[x.astro], p = x.m && x.id !== 'alcantara' ? uni(soma(x.d, esc(uni(cruz([0, 1, 0], x.d)), -0.03 / a.R))) : x.d; m.n.v = [0, 0, 0]; m.pousaEm(a, p); amanhece(0.4); m.g = esc(uni(m.n.r), a.g0 / 0.00980665); m.avisa('pousou', { astro: a, d: p, vz: 1, vh: 0, incl: 0 }); sairMapa(); cam.d = 0.05; }
+function pousaJa(x) { cortina(); const a = ASTRO[x.astro], p = x.m && x.id !== 'alcantara' ? uni(soma(x.d, esc(uni(cruz([0, 1, 0], x.d)), -0.03 / a.R))) : x.d; m.n.v = [0, 0, 0]; m.pousaEm(a, p); amanhece(0.4); m.g = esc(uni(m.n.r), a.g0 / 0.00980665); m.avisa('pousou', { astro: a, d: p, vz: 1, vh: 0, incl: 0 }); sairMapa(); cam.d = 0.05; }
 function abreMissoes() { caixa((d) => { d.append(el('h3', '', `Missões (${corpo.feitas.length} de ${MISSOES.length})`)); const u = el('ul', 'lista'); for (const x of MISSOES) { const ok = corpo.feitas.includes(x.id), l = el('li', 'missao' + (ok ? ' feita' : '')); l.append(el('span', '', ok ? '●' : '○'), el('span', '', x.nome), el('small', '', x.texto)); u.append(l); } d.append(u); const n = Object.entries(corpo.amostras); if (n.length) d.append(el('p', 'fraco', 'Amostras: ' + n.map(([a, q]) => `${ASTRO[a].nome} (${q})`).join(', '))); rodape(d, ['Fechar', fecha]); }); }
 function abreMenu() {
   caixa((d) => {

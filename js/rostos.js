@@ -5,10 +5,12 @@ import { carregaGata } from './gata.js';
 import { PESSOAS } from './tripulacao.js';
 export class Rostos {
   constructor(tela) {
-    this.t = tela; const r = this.r = new T.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBuffer: true }); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.setScissorTest(true); r.autoClear = true;
+    this.t = tela; const r = this.r = new T.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBuffer: true }); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.setScissorTest(true); r.autoClear = true; r.debug.checkShaderErrors = location.hostname === 'localhost';
     const s = this.s = new T.Scene(); s.background = new T.Color('#2b232b'); s.add(new T.HemisphereLight('#ffe9e0', '#5a4c58', 1.7)); const a = new T.DirectionalLight('#fff3e6', 2.6), b = new T.DirectionalLight('#ffb3c4', 0.9); a.position.set(-0.8, 0.7, 1.8); b.position.set(1.4, 0.5, -1); s.add(a, b);
-    this.c = new T.PerspectiveCamera(17, 1, 0.05, 10); this.g = []; this.k = 0; this.tam(); PESSOAS.forEach((p, i) => carregaPessoa(p.id).then((x) => { this.g[i] = x; x.grupo.visible = false; s.add(x.grupo); }).catch((e) => console.error(p.id, e)));
-    carregaGata().then((x) => { this.gata = x; x.g.visible = false; s.add(x.g); }).catch((e) => console.error('pantera', e));
+    this.c = new T.PerspectiveCamera(17, 1, 0.05, 10); this.g = []; this.k = 0; this.tam(); const entra = async (o) => { o.visible = false; s.add(o); await r.compileAsync(o, this.c, s); }; const todos = PESSOAS.map((p, i) => carregaPessoa(p.id).then(async (x) => { await entra(x.grupo); this.g[i] = x; }).catch((e) => console.error(p.id, e)));
+    todos.push(carregaGata().then(async (x) => { await entra(x.g); this.gata = x; }).catch((e) => console.error('pantera', e)));
+    // Aparecem todos juntos, não um de cada vez.
+    Promise.all(todos).then(() => setTimeout(() => tela.classList.add('pronto'), 250));
   }
   tam() { const e = this.t.clientWidth || 348, h = this.t.clientHeight || 112; if (e === this.w && h === this.h) return; this.w = e; this.h = h; this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); this.r.setSize(e, h, false); }
   quadro(trip, t) {

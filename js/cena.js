@@ -14,7 +14,7 @@ function temClip() { const g = document.createElement('canvas').getContext('webg
 const QUAD = 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 export class Cena {
   constructor(tela, q) {
-    const r = this.r = new T.WebGLRenderer({ canvas: tela, antialias: false, reversedDepthBuffer: true, logarithmicDepthBuffer: !temClip(), powerPreference: 'high-performance' }); r.autoClear = false; r.info.autoReset = false; r.outputColorSpace = T.SRGBColorSpace;
+    const r = this.r = new T.WebGLRenderer({ canvas: tela, antialias: false, reversedDepthBuffer: true, logarithmicDepthBuffer: !temClip(), powerPreference: 'high-performance' }); r.autoClear = false; r.info.autoReset = false; r.outputColorSpace = T.SRGBColorSpace; r.debug.checkShaderErrors = location.hostname === 'localhost';
     this.cena = new T.Scene(); this.cam = new T.PerspectiveCamera(60, 1, 1e-5, 2e10); this.q = q;
     this.planetas = new Planetas(this.cena, { passos: q.passos, trabalhadores: q.trab }); this.ceu = new Ceu(this.cena);
     this.luz = new T.DirectionalLight(0xffffff, 3); this.cena.add(this.luz, this.luz.target); this.amb = new T.HemisphereLight(0xffffff, 0x222222, 0.1); this.cena.add(this.amb);
@@ -44,8 +44,16 @@ export class Cena {
     const w = innerWidth, h = innerHeight, p = Math.min(devicePixelRatio || 1, this.q.px); this.r.setPixelRatio(p); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); const W = Math.max(2, Math.floor(w * p)), H = Math.max(2, Math.floor(h * p)); this.px = p;
     this.alvo?.dispose(); this.niv?.forEach((x) => x.dispose()); this.alvo = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: this.q.aa, depthTexture: new T.DepthTexture(W, H, T.FloatType) }); this.niv = []; this.niv2 = []; let a = W >> 1, b = H >> 1; for (let i = 0; i < 6 && a > 4 && b > 4; i++) { this.niv.push(new T.WebGLRenderTarget(a, b, { type: T.HalfFloatType, depthBuffer: false })); this.niv2.push(new T.WebGLRenderTarget(a, b, { type: T.HalfFloatType, depthBuffer: false })); a >>= 1; b >>= 1; }
   }
+  // Prepara a pintura sem travar a página. Primeiro o que está à vista; depois, com calma, o resto.
+  async compila(tudo) {
+    const r = this.r, pede = (o, alvo = this.alvo, onde = this.cena) => { r.setRenderTarget(alvo); const p = r.compileAsync(o, this.cam, onde); r.setRenderTarget(null); return p; }, ks = Object.values(this.planetas.corpos);
+    if (tudo) { for (const k of ks) { await pede(k.esfera); await pede(k.molde); for (const o of [k.ceu, k.nuvem, k.anel]) if (o) await pede(o); } return pede(this.cena); }
+    const l = [this.nave.g, this.ceu.via, this.ceu.estrelas, this.ceu.sol, this.ceu.brilho, this.ceu.longe, this.ped, this.pon, ...this.itens.filter((i) => i.g.visible).map((i) => i.g)]; for (const k of ks) if (k.esfera.visible || k.chao.visible) { l.push(k.esfera); if (k.chao.visible || k.ang > 200) l.push(k.molde); for (const o of [k.ceu, k.nuvem, k.anel]) if (o?.visible) l.push(o); }
+    const ps = l.filter(Boolean).map((o) => pede(o)); for (const [mt, alvo] of [[this.baixa, this.niv[0]], [this.sobe, this.niv[0]], [this.final, null]]) ps.push(pede(new T.Mesh(this.qm.geometry, mt), alvo, this.qs)); await Promise.all(ps);
+  }
   passa(m, alvo) { this.qm.material = m; this.r.setRenderTarget(alvo); this.r.render(this.qs, this.qc); }
   pinta() {
+    if (this.mudo) return;
     const r = this.r; r.info.reset(); r.setRenderTarget(this.alvo); r.setClearColor(0, 1); r.clear(); r.render(this.cena, this.cam); let t = this.alvo;
     this.niv.forEach((n, i) => { const u = this.baixa.uniforms; u.t.value = t.texture; u.p.value.set(1 / t.width, 1 / t.height); u.k.value = i ? 0 : 1; this.passa(this.baixa, n); t = n; }); let b = this.niv.at(-1);
     for (let i = this.niv.length - 2; i >= 0; i--) { const u = this.sobe.uniforms; u.t.value = this.niv[i].texture; u.b.value = b.texture; u.p.value.set(1 / b.width, 1 / b.height); this.passa(this.sobe, this.niv2[i]); b = this.niv2[i]; }

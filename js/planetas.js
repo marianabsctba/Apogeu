@@ -1,6 +1,7 @@
 // Desenha os astros: de longe, uma esfera com mapa; de perto, chão dividido em
 // pedaços que ganham detalhe conforme a câmera chega. Inclui ar, nuvens e anéis.
 import * as T from '../lib/three.module.js';
+import { insiste } from './rede.js';
 import { ASTROS, ASTRO, base, entre } from './astros.js';
 import { N, indices, dirCubo } from './malha.js';
 import { AR, RUIDO, RUIDO_D, VERT_LOG } from './sombra.glsl.js';
@@ -200,7 +201,7 @@ export class Planetas {
   terra(dados) { this.trab.forEach((w) => w.postMessage({ terra: dados })); }
   textura(n, srgb) {
     if (this.tex[n]) return this.tex[n];
-    const t = this.car.load(`mapas/${n}.webp`, () => { t.pronta = true; }); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 8; return (this.tex[n] = t);
+    const t = new T.Texture(), u = `mapas/${n}.webp`; insiste(() => new T.ImageLoader().loadAsync(u)).then((i) => { t.image = i; t.needsUpdate = t.pronta = true; }, () => { t.falhou = true; console.error('mapa', n); }); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 8; return (this.tex[n] = t);
   }
   cria(a) {
     const c = CEU[a.id], u = {
@@ -217,6 +218,7 @@ export class Planetas {
     // De longe vale o mapa; de perto, a cor calculada no ponto. A troca é pela distância, para não marcar a divisa dos pedaços.
     let lado = a.R * 1.5708; while (lado / N > a.R * 6.2832 / 2048 * 1.2) lado /= 2;
     k.mat = mat({ d: { CHAO: 1, PASSOS: Math.max(8, this.passos - 4) }, u: { ...u, uNivelMix: { value: lado } } });
+    k.molde = new T.Mesh((this.geoM ||= new T.BufferGeometry().setAttribute('position', this.geoC.attributes.position)), k.mat); // só para preparar a pintura do chão antes da hora
     u.uNivelMix = { value: 0 };
     if (c) { k.ceu = new T.Mesh(this.geoC, new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_CEU, uniforms: u, defines: { PASSOS: this.passos + 4 }, side: T.BackSide, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.SrcAlphaFactor })); k.ceu.scale.setScalar(a.R * u.uRa.value * 1.002); k.ceu.renderOrder = 1; k.ceu.frustumCulled = false; this.cena.add(k.ceu); }
     const nuv = { terra: [7, 'nuvens', 0], venus: [62, 'venus-veu', 1], tita: [210, 'tita-veu', 1] }[a.id];
@@ -277,11 +279,11 @@ export class Planetas {
     k.esfera.visible = false; k.chao.visible = true;
     k.chao.matrix.set(B.X[0], B.Y[0], B.Z[0], p[0], B.X[1], B.Y[1], B.Z[1], p[1], B.X[2], B.Y[2], B.Z[2], p[2], 0, 0, 0, 1);
     for (const m of k.chao.children) m.visible = false;
-    for (const g of lista) { if (g.malha.parent !== k.chao) k.chao.add(g.malha); g.malha.visible = true; } this.visiveis = lista.length; this.faltam = this.esperando.size;
+    for (const g of lista) { if (g.malha.parent !== k.chao) k.chao.add(g.malha); g.malha.visible = true; } this.visiveis = lista.length; this.faltam = this.esperando.size + (this.voando?.size || 0);
   }
   pede() {
     const l = [...this.esperando.values()].sort((x, y) => x.pri - y.pri);
-    for (const g of l) { const w = this.trab.reduce((m, x) => (x.carga < m.carga ? x : m)); if (w.carga >= 3) break; g.pedido = true; w.carga++; const ch = ++this.ch; this.voando ||= new Map(); this.voando.set(ch, g); w.postMessage({ ch, id: g.id, f: g.f, n: g.n, x: g.x, y: g.y }); this.esperando.delete(g.key); }
+    for (const g of l) { const w = this.trab.reduce((m, x) => (x.carga < m.carga ? x : m)); if (w.carga >= 6) break; g.pedido = true; w.carga++; const ch = ++this.ch; this.voando ||= new Map(); this.voando.set(ch, g); w.postMessage({ ch, id: g.id, f: g.f, n: g.n, x: g.x, y: g.y }); this.esperando.delete(g.key); }
   }
   chegou(w, m) {
     w.carga--; const g = this.voando.get(m.ch); this.voando.delete(m.ch); if (!g || this.pedacos.get(g.key) !== g) return;
