@@ -5,10 +5,13 @@ export class Som {
   ligaMusica(v) { this.comMusica = v; localStorage.setItem('apogeu-musica', v ? '1' : '0'); }
   // Perto de um planeta com tema próprio toca o dele; nos outros lugares, um rodízio.
   musica(dt, astro, motor) {
-    const raiz = astro.pai && astro.pai.id !== 'sol' ? astro.pai.id : astro.id, quer = TEMAS[raiz] || RODA[this.vez % RODA.length], a = this.faixa, pode = this.ligado && this.comMusica && !document.hidden;
+    dt = Math.min(dt, 0.1); const raiz = astro.pai && astro.pai.id !== 'sol' ? astro.pai.id : astro.id, quer = TEMAS[raiz] || RODA[this.vez % RODA.length], a = this.faixa, pode = this.ligado && this.comMusica && !document.hidden;
     const alvo = pode && this.toca === quer ? 0.34 * (GANHO[quer] || 1) * (1 - 0.45 * motor) : 0; this.vol += Math.max(-dt / 2.5, Math.min(dt / 6, alvo - this.vol)); this.vol = Math.max(0, this.vol); if (a) a.volume = Math.min(1, this.vol);
     if (a && this.vol === 0 && !a.paused && alvo === 0) a.pause();
-    if (!pode || !this.c) return; if (this.toca !== quer && this.vol === 0) { const n = this.faixa ||= new Audio(); this.toca = quer; n.onended = () => { this.vez++; n.currentTime = 0; if (this.toca === quer) this.toca = null; this.vol = 0; }; n.src = `musica/${quer}.mp3`; n.volume = 0; n.play().catch(() => { this.toca = null; }); } else if (a?.paused && this.toca === quer && !a.ended) a.play().catch(() => {});
+    if (!pode || !this.c) return;
+    if (this.toca !== quer && this.vol === 0) { const n = this.faixa ||= new Audio(); this.toca = quer; this.tenta = 0; n.onended = () => { this.vez++; this.toca = null; this.vol = 0; }; n.src = `musica/${quer}.mp3`; n.volume = 0; }
+    // O navegador só deixa tocar depois de um toque na página: tenta de novo com calma, sem recarregar.
+    const f = this.faixa; this.tenta = (this.tenta || 0) - dt; if (f?.paused && this.toca === quer && this.tenta <= 0) { this.tenta = 1.5; f.play().catch(() => {}); }
   }
   acorda() {
     if (this.c) { this.c.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A(), n = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = n.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = b * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = b * 9; }

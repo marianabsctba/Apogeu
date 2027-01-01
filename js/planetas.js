@@ -48,7 +48,7 @@ ${RUIDO_D}
 varying vec3 vP; uniform float uR, uTempo, uNivelMix; uniform mat3 uRot; uniform sampler2D uMapa, uNormal, uLuzes, uNuvens, uAnel;
 uniform vec4 uOcl[4]; uniform vec2 uAnelR; uniform vec4 uNave; uniform vec3 uNaveEixo; uniform vec4 uGente; uniform vec3 uGenteEixo; uniform vec3 uBrilho;
 #ifdef CHAO
-varying vec4 vCor; varying vec3 vDet, vN, vTr, vEsp;
+centroid varying vec4 vCor; varying vec3 vDet, vN; centroid varying vec3 vTr, vEsp;
 #endif
 const float PI = 3.14159265;
 vec2 mapaUV(vec3 b) { return vec2(atan(-b.z, b.x) / (2.0 * PI) + 0.5, 0.5 + asin(clamp(b.y, -1.0, 1.0)) / PI); }
@@ -113,7 +113,7 @@ void main() {
   cor += pow(le4(uLuzes, uv, dx, dy).rgb, vec3(1.3)) * vec3(1.3, 1.0, 0.7) * 1.1 * smoothstep(0.06, -0.14, ng) * uBrilho.x;
   #endif
   #ifdef CHAO
-  vec3 tr = vTr, esp = vEsp;
+  vec3 tr = clamp(vTr, 0.0, 1.0), esp = max(vEsp, 0.0);
   #else
   vec3 tr; vec3 esp = ar(d, t, tr);
   #endif
