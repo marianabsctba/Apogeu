@@ -267,7 +267,8 @@ const COMIDA = {
   brigadeiro: ['Brigadeiro em órbita. Melhor dia da missão.', 'O granulado fugiu… achei. Comi.'],
   suco: ['Bebi a bolha inteira!', 'O suco vira bola porque a água se agarra nela mesma.'],
 };
-function carregaCabine() { return pedeCab ||= import('./cabine.js').then(async ({ Cabine }) => { const c = new Cabine(C.r, C.q); await c.carrega(() => C.alvo); C.cabine = c; return c; }).catch((e) => { console.error('cabine', e); pedeCab = null; }); }
+// Mude o v= ao mexer na cabine: ela chega depois da página, e o navegador guardaria a antiga.
+function carregaCabine() { return pedeCab ||= import('./cabine.js?v=2').then(async ({ Cabine }) => { const c = new Cabine(C.r, C.q); await c.carrega(() => C.alvo); C.cabine = c; return c; }).catch((e) => { console.error('cabine', e); pedeCab = null; }); }
 function naCabine(liga) { document.body.classList.toggle('cabine', liga); C.interior = liga ? C.cabine : null; }
 async function entraCabine() {
   if (eva) return diz('Téo', 'Volta para a nave primeiro.'); if (v.mapa) sairMapa(); cam.olhaX = cam.olhaY = 0; if (!C.cabine) { diz('', 'Abrindo a escotilha…'); if (!await carregaCabine()) return diz('', 'A escotilha emperrou. Tente de novo.'); if (eva) return; }
