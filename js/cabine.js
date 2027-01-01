@@ -67,7 +67,7 @@ const GIRA = 1.35, BANCO = [[-1.22, -0.42, 0.42], [-0.42, -0.86, 0.14], [0.42, -
 const NOAR = [{ p: [-1.02, 1.22, -0.3], e: [0.08, 0.55, 0.12] }, { p: [-0.3, 1.72, -0.95], e: [0.15, 0.25, 2.78] }, { p: [0.52, 1.02, -0.62], e: [-0.1, -0.2, -0.2] }, { p: [1.16, 1.2, -0.42], e: [0.05, -0.85, 0.16] }];
 class Gente {
   constructor(x, i) {
-    this.x = x; this.i = i; const P = this.pontas = x.pontas, n = this.n = {}; P.forEach(([nome], k) => { n[nome] = k; }); this.pelve = V(...P[n.pelvis][2]); this.q0 = this.resolve(SENTADO[i]); this.q1 = this.resolve(SOLTO[i]); this.q = new T.Quaternion(); this.boca = 0; this.fala = 0;
+    this.x = x; this.i = i; const P = this.pontas = x.pontas, n = this.n = {}; P.forEach(([nome], k) => { n[nome] = k; }); this.pelve = V(...P[n.pelvis][2]); this.q0 = this.resolve(SENTADO[i]); this.q1 = this.resolve(SOLTO[i]); this.q = new T.Quaternion(); this.boca = 0; this.fala = 0; this.folga = 0.021;
     // Dedos meio fechados, como mão em repouso.
     x.ossos.forEach((o, k) => { const m = o.name.match(/^(index|middle|ring|pinky|thumb)_0(\d)_([lr])$/); if (!m) return; const s = m[3] === 'l' ? 1 : -1, a = V(...P[n['pinky_01_' + m[3]]][2]), b = V(...P[n['index_01_' + m[3]]][2]), eixo = b.sub(a).normalize(); const c = m[1] === 'thumb' ? 0.18 : 0.34 + 0.1 * Number(m[2]) + { index: 0, middle: 0.06, ring: 0.12, pinky: 0.16 }[m[1]]; // Os dedos nascem abertos em leque: junta com o do meio antes de dobrar.
       const jt = new T.Quaternion(); if (m[2] === '1' && m[1] !== 'thumb') { const dir = (n_) => V(...P[n[n_ + '_02_' + m[3]]][2]).sub(V(...P[n[n_ + '_01_' + m[3]]][2])).normalize(); jt.setFromUnitVectors(dir(m[1]), dir('middle')); jt.slerp(new T.Quaternion(), 0.25); }
@@ -92,6 +92,27 @@ class Gente {
     const p = V(bx, 0.53, bz).lerp(V(A.p[0] + 0.05 * s(t * 0.23 + i * 2), A.p[1] + 0.05 * s(t * 0.31 + i), A.p[2] + 0.05 * s(t * 0.19 + i * 3)), f); p.x += 0.003 * cara.treme * s(t * 61 + i); p.y += 0.004 * cara.treme * s(t * 53 + i * 2); g.position.copy(p).sub(this.pelve.clone().applyQuaternion(g.quaternion)); g.updateMatrixWorld(true);
     const H_ = O[n.head], hp = H_.getWorldPosition(V()), w = g.quaternion.clone().invert(), d = olho.clone().sub(hp).applyQuaternion(w).normalize(), k = 0.05; this.gy = (this.gy || 0) + (lim(Math.atan2(d.x, d.z), -0.6, 0.6) * (0.55 + 0.45 * s(t * 0.13 + i * 1.7)) - (this.gy || 0)) * k; this.gx = (this.gx || 0) + (lim(-d.y, -0.3, 0.3) * 0.6 - (this.gx || 0)) * k;
     for (const nome of x.expr) x.poe(nome, (cara[nome] || 0) + (nome === 'boca' ? this.boca * 0.9 : 0)); x.tinge(cara.verde, cara.palido); x.solto.value += (f - x.solto.value) * 0.05; x.tempo.value = t;
+  }
+  // Segura o objeto pelas bordas: o braço vai até ele, os dedos ficam atrás e o polegar na frente.
+  // c: centro; larg: meia largura; esp: meia espessura; Z: da tela para o rosto; Y: cima; k: quanto segura (0 a 1).
+  agarra(c, larg, esp, Y, Z, k, lados = ['l', 'r'], alto = 0) {
+    const O = this.x.ossos, n = this.n, P = this.pontas, X = V().crossVectors(Z, Y), rest = (nm) => V(...P[n[nm]][2]), pos = (nm) => O[n[nm]].getWorldPosition(V()), mundo = (o) => o.getWorldQuaternion(new T.Quaternion());
+    const poe_ = (o, w) => { o.quaternion.copy(mundo(o.parent).invert().multiply(w)); o.updateMatrixWorld(true); }, aponta = (nm, ini, d) => { const w = mundo(O[n[nm]]); poe_(O[n[nm]], new T.Quaternion().setFromUnitVectors(ini.clone().applyQuaternion(w), d.clone().normalize()).multiply(w)); };
+    for (const l of lados) {
+      const m = l === 'l' ? 1 : -1, nomes = ['upperarm', 'lowerarm', 'hand', ...['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap((d) => [1, 2, 3].map((i) => d + '_0' + i))].map((x) => x + '_' + l), antes = nomes.map((x) => O[n[x]].quaternion.clone());
+      const h0 = rest('hand_' + l), F0 = rest('middle_01_' + l).sub(h0), cf = F0.length(), A0 = rest('index_01_' + l).sub(rest('pinky_01_' + l)); F0.normalize(); const N0 = V().crossVectors(A0, F0).normalize(), cur = V(...P[n['middle_03_' + l]][3]).sub(rest('middle_03_' + l)).normalize().sub(rest('middle_02_' + l).sub(rest('middle_01_' + l)).normalize()); if (N0.dot(cur) < 0) N0.negate();
+      const F = X.clone().multiplyScalar(-m * 0.84).addScaledVector(Y, 0.54).normalize(), base = (f, q) => new T.Matrix4().makeBasis(f, q, V().crossVectors(f, q)), QM = new T.Quaternion().setFromRotationMatrix(base(F, Z).multiply(base(F0, N0).transpose()));
+      const no = c.clone().addScaledVector(X, m * (larg - 0.03)).addScaledVector(Y, alto - 0.025).addScaledVector(Z, -(esp + this.folga)), alvo = no.addScaledVector(F, -cf);
+      // Braço de dois ossos, com o cotovelo para baixo e para fora.
+      const S = pos('upperarm_' + l), ua = rest('lowerarm_' + l).sub(rest('upperarm_' + l)), la = rest('hand_' + l).sub(rest('lowerarm_' + l)), a = ua.length(), b = la.length(), D = alvo.clone().sub(S), dist = Math.min(D.length(), (a + b) * 0.995); D.normalize(); const pol = X.clone().multiplyScalar(m * 0.55).addScaledVector(Y, -1); pol.addScaledVector(D, -pol.dot(D)).normalize();
+      const ca = (a * a + dist * dist - b * b) / (2 * a * dist), cot = S.clone().addScaledVector(D, a * ca).addScaledVector(pol, a * Math.sqrt(Math.max(0, 1 - ca * ca))); ua.normalize(); la.normalize(); aponta('upperarm_' + l, ua, cot.clone().sub(S)); aponta('lowerarm_' + l, la, alvo.clone().sub(pos('lowerarm_' + l)));
+      // A maior parte da torção da mão fica no antebraço, para o pulso não espremer.
+      const an = O[n['lowerarm_' + l]], wl = mundo(an), rel = wl.clone().invert().multiply(QM), tw = 2 * Math.atan2(V(rel.x, rel.y, rel.z).dot(la), rel.w), tq = Math.atan2(Math.sin(tw), Math.cos(tw)) * 0.75; poe_(an, wl.multiply(new T.Quaternion().setFromAxisAngle(la, tq))); poe_(O[n['hand_' + l]], QM);
+      for (const d of ['index', 'middle', 'ring', 'pinky']) { const jt = { index: 0.05, middle: 0, ring: -0.04, pinky: -0.09 }[d]; for (const i of [1, 2, 3]) { const nm = d + '_0' + i + '_' + l, ini = V(...P[n[nm]][3]).sub(rest(nm)).normalize(); aponta(nm, ini, F.clone().addScaledVector(Y, jt).addScaledVector(Z, [0, 0.02, 0.1, 0.16][i])); } }
+      const tp = c.clone().addScaledVector(X, m * (larg - 0.034)).addScaledVector(Y, alto + 0.012).addScaledVector(Z, esp + 0.0105), ini = (i) => V(...P[n['thumb_0' + i + '_' + l]][3]).sub(rest('thumb_0' + i + '_' + l)).normalize(); aponta('thumb_01_' + l, ini(1), tp.clone().addScaledVector(Z, 0.03).addScaledVector(X, m * 0.02).sub(pos('thumb_01_' + l))); aponta('thumb_02_' + l, ini(2), tp.clone().addScaledVector(Z, 0.004).sub(pos('thumb_02_' + l))); aponta('thumb_03_' + l, ini(3), X.clone().multiplyScalar(-m).addScaledVector(Y, 0.35).addScaledVector(Z, -0.06));
+      if (k < 1) nomes.forEach((x, i) => { const o = O[n[x]]; o.quaternion.slerpQuaternions(antes[i], o.quaternion.clone(), k); });
+    }
+    this.x.grupo.updateMatrixWorld(true);
   }
   bocaEm() { const o = this.x.ossos[this.n.head]; return V(0, 0.005, 0.15).applyMatrix4(o.matrixWorld); }
 }
@@ -135,14 +156,18 @@ export class Cabine {
     const entra = async (o) => { this.r.setRenderTarget(alvo()); const p = this.r.compileAsync(o, this.c, this.s); this.r.setRenderTarget(null); await p; }; const pm = new T.PMREMGenerator(this.r); this.s.environment = pm.fromScene(this.s, 0.02, 0.05, 20, { position: V(0, 1.3, 0.2) }).texture; this.s.environmentIntensity = 0.45;
     await Promise.all([entra(this.s), ...PESSOAS.map((p, i) => carregaPessoa(p.id, { corpo: true }).then(async (x) => { this.s.add(x.grupo); this.gente[i] = new Gente(x, i); this.segura(i); await entra(x.grupo); })), carregaGata(this.leve ? 6 : 9).then(async (g) => { g.g.traverse((o) => { if (o.isSkinnedMesh) o.receiveShadow = true; }); g.g.children.filter((o) => o.isSkinnedMesh).slice(0, 1).forEach((o) => { o.castShadow = true; }); this.s.add(g.g); this.gata = g; await entra(g.g); })]); this.pronta = true;
   }
-  // O tablet fica entre as duas mãos da Iara; o café, no punho da Lúcia. Os dois viram para o rosto.
+  // O tablet fica na frente do peito da Iara, e as mãos vão até ele; o café, no punho da Lúcia.
   segura(i) {
     if (i === 0) { const g = this.tablet = new T.Group(); poe(g, caixa(0.27, 0.19, 0.011, 0.014), this.esc); poe(g, new T.PlaneGeometry(0.245, 0.163), new T.MeshStandardMaterial({ color: '#050507', emissive: '#fff', emissiveMap: this.telas[0].t, emissiveIntensity: 0.8 }), [0, 0, 0.0061]); this.s.add(g); }
     if (i === 2) { this.cafe = this.comida.find((x) => x.tipo === 'cafe').g.clone(); this.s.add(this.cafe); }
   }
   mostra() {
-    const a = V(), b = V(), f = V(), pe = (o, G, x, y, z) => { const q = G.x.grupo.quaternion; o.position.add(V(x, y, z).applyQuaternion(q)); o.up.set(0, 1, 0).applyQuaternion(q); G.x.ossos[G.n.head].getWorldPosition(f); o.lookAt(f); }, I = this.gente[0], L = this.gente[2];
-    if (I && this.tablet) { I.x.ossos[I.n.middle_01_l].getWorldPosition(a); I.x.ossos[I.n.middle_01_r].getWorldPosition(b); this.tablet.position.copy(a).lerp(b, 0.5); pe(this.tablet, I, 0, 0.035, 0.02); } if (L && this.cafe) { L.x.ossos[L.n.middle_01_r].getWorldPosition(a); this.cafe.position.copy(a); pe(this.cafe, L, 0.03, 0.05, 0.01); }
+    const I = this.gente[0], L = this.gente[2], u = this.t, f = liso(0, 1, this.f), s = Math.sin;
+    // Põe o objeto num ponto do peito, virado para o rosto, e chama a mão.
+    const poe_ = (o, G, p, z, frente) => { const b = G.x.ossos[G.n.spine_03], q = b.getWorldQuaternion(new T.Quaternion()), Z = z.normalize().applyQuaternion(q), Y = V(0, 1, 0).applyQuaternion(q); o.position.copy(p.sub(V(...G.pontas[G.n.spine_03][2])).applyMatrix4(b.matrixWorld)); Y.addScaledVector(Z, -Y.dot(Z)).normalize(); const F = Z.clone().multiplyScalar(frente); o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V().crossVectors(Y, F), Y, F)); return [Y, Z]; };
+    if (I && this.tablet) { const [Y, Z] = poe_(this.tablet, I, V(0.008 * f * s(u * 0.6), -0.52 + 0.008 * f * s(u * 0.45), 0.33), V(0, 0.55, -0.83), 1); if (this.pega > 0.001) I.agarra(this.tablet.position, 0.135, 0.0055, Y, Z, liso(0, 1, this.pega)); }
+    // O rótulo do café fica para fora, e o canudo perto da boca quando ela flutua.
+    if (L && this.cafe) { const [Y, Z] = poe_(this.cafe, L, V(-0.07, -0.46, 0.31).lerp(V(-0.05, -0.335 + 0.006 * s(u * 0.5), 0.235), f), V(0, 0.3, -0.95), -1); if (this.pegaCafe > 0.001) L.agarra(this.cafe.position, 0.05, 0.017, Y, Z, liso(0, 1, this.pegaCafe), ['r'], -0.022); }
   }
   solta() { for (const c of this.comida) { const a = c.i * 2.4; c.v.set(Math.cos(a) * 0.05, 0.05 + 0.03 * Math.sin(c.i * 3), Math.sin(a) * 0.04 - 0.01); c.w.set(Math.sin(c.i) * 0.6, Math.cos(c.i * 2) * 0.6, Math.sin(c.i * 5) * 0.5); } }
   // Uma olhada do que há debaixo do dedo: comida, pessoa ou gata.
@@ -157,7 +182,7 @@ export class Cabine {
     const t = this.t += dt, leve = e.g < 0.02 ? 1 : 0, s = Math.sin; this.f += lim(leve - this.f, -dt * 0.9, dt * 0.45); const f = liso(0, 1, this.f), al = 0.14 + 0.62 * liso(1.3, 3, e.g); this.deita += (al - this.deita) * (1 - Math.exp(-dt * 1.3)); this.banco.forEach((b) => { b.rotation.x = -this.deita; });
     this.nq = (this.nq || 0) + 1; for (const [l, k] of [[this.teto, 0], [this.sol, 2]]) { l.shadow.autoUpdate = false; if (this.nq % 4 === k || this.nq < 4) l.shadow.needsUpdate = true; } this.treme = (this.treme || 0) + (e.treme - (this.treme || 0)) * 0.1; const tr = this.treme; this.c.aspect = e.asp; this.c.fov = e.asp < 1 ? 78 : 60; this.c.updateProjectionMatrix(); this.c.position.set(0.05 * f * s(t * 0.21) + tr * 0.004 * s(t * 71), 1.42 + 0.05 * f * s(t * 0.27) + tr * 0.005 * s(t * 83), 1.78 + 0.03 * f * s(t * 0.17)); this.c.quaternion.setFromEuler(new T.Euler(-0.07 + e.olhaY, e.olhaX, 0.025 * f * s(t * 0.19), 'YXZ'));
     this.sol.position.set(...e.sol).multiplyScalar(6).add(this.sol.target.position); this.sol.intensity = 9 * e.luz; this.sol.visible = e.luz > 0.01;
-    this.gente.forEach((g, i) => { const c = e.trip.cara(i, t); g.boca *= Math.exp(-dt * 5); g.quadro(t, f, c, this.deita, this.c.position); }); this.mostra(); if (this.tablet) this.tablet.visible = e.g < 2; if (this.cafe) this.cafe.visible = e.g < 1.5 && !(this.semCafe > t);
+    this.gente.forEach((g, i) => { const c = e.trip.cara(i, t); g.boca *= Math.exp(-dt * 5); g.quadro(t, f, c, this.deita, this.c.position); }); this.pega = lim((this.pega ?? 1) + (e.g < 2 ? dt : -dt) * 1.5, 0, 1); const temCafe = e.g < 1.5 && !(this.semCafe > t); this.pegaCafe = lim((this.pegaCafe ?? 1) + (temCafe ? dt : -dt) * 1.5, 0, 1); this.mostra(); if (this.tablet) this.tablet.visible = e.g < 2 && this.pega > 0.95; if (this.cafe) this.cafe.visible = temCafe && this.pegaCafe > 0.95;
     if (this.gata) { const c = e.trip.gata, G = this.gata.g; this.gata.pose({ voa: f, peso: c.peso, t }); const p = V(0.34, 0.735, 0.4).lerp(V(0.02 + 0.5 * s(t * 0.11), 1.3 + 0.16 * s(t * 0.17), 0.35 + 0.12 * s(t * 0.13)), f); const q = new T.Quaternion().setFromEuler(new T.Euler(0, -0.5, 0)), r = new T.Quaternion().setFromEuler(new T.Euler(0.5 * s(t * 0.19), t * 0.16, 0.7 * s(t * 0.15))); G.quaternion.slerpQuaternions(q, r, f); G.position.copy(p).sub(V(0, 0.2 * f, 0).applyQuaternion(G.quaternion)); }
     this.fisica(dt, e.g, t); if (e.dados && !(this.prox > t)) { this.prox = t + 0.5; this.desenha(e.dados()); }
   }
