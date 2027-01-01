@@ -55,6 +55,14 @@ centroid varying vec4 vCor; varying vec3 vDet, vN; centroid varying vec3 vTr, vE
 const float PI = 3.14159265;
 vec2 mapaUV(vec3 b) { return vec2(atan(-b.z, b.x) / (2.0 * PI) + 0.5, 0.5 + asin(clamp(b.y, -1.0, 1.0)) / PI); }
 vec4 le4(sampler2D s, vec2 uv, vec2 dx, vec2 dy) { return textureGrad(s, uv, dx, dy); }
+#ifdef CRATERA
+// Crateras de um tamanho: devolve a inclinação do chão (xyz) e o brilho (w).
+vec4 crat(vec3 p) {
+  vec3 i = floor(p), g = vec3(0.0); float w = 0.0;
+  for (int k = 0; k < 8; k++) { vec3 c = i + vec3(k & 1, (k >> 1) & 1, k >> 2), h = fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.5453), o = p - c - (h - 0.5) * 0.4; float ra = 0.06 + 0.24 * h.x * h.y, q = length(o) / ra; if (q < 1.9 && h.z > 0.3) { float s = q < 1.0 ? q * smoothstep(1.06, 0.8, q) * 1.5 : -0.5 * smoothstep(0.98, 1.1, q) * smoothstep(1.9, 1.1, q); g += o / max(q * ra, 1e-4) * s; w += (q < 1.0 ? -0.10 : 0.16 * smoothstep(1.9, 1.0, q)); } }
+  return vec4(g, w);
+}
+#endif
 void main() {
   #include <logdepthbuf_fragment>
   float dist = length(vP); vec3 d = vP / dist; float t = dist / uR;
@@ -71,10 +79,15 @@ void main() {
   #endif
   #ifdef REAL
   // O mapa tem um ponto a cada vários quilômetros: de perto, completa com relevo miúdo.
-  { float pe = 1.0 - smoothstep(0.15, 0.9, t); if (pe > 0.0) { vec4 n = rdd(b * 170.0, 1e5) * 0.5 + rdd(b * 410.0 + 3.0, 1e5) * 0.3, m = rdd(b * 1100.0 + 7.0, 1e5) * 0.22 + rdd(b * 2900.0, 1e5) * 0.16; n += m; vec3 gr = uRot * n.yzw; gr -= up * dot(gr, up); Nn = normalize(Nn - gr * 0.2 * pe * uReal.y); alb *= 1.0 + (n.x - 0.59) * 0.5 * pe; } }
+  { float pe = 1.0 - smoothstep(0.15, 0.9, t); if (pe > 0.0) { vec4 n = rdd(b * 170.0, 1e5) * 0.5 + rdd(b * 410.0 + 3.0, 1e5) * 0.3, m = rdd(b * 1100.0 + 7.0, 1e5) * 0.22 + rdd(b * 2900.0, 1e5) * 0.16; n += m; vec3 gr = uRot * n.yzw; gr -= up * dot(gr, up); Nn = normalize(Nn - gr * 0.2 * pe * uReal.y); alb *= 1.0 + (n.x - 0.59) * 0.5 * pe;
+    #ifdef CRATERA
+    // Cada tamanho some antes de ficar menor que um ponto da tela.
+    vec4 k = crat(b * 42.0) * (1.0 - smoothstep(0.3, 0.9, t)) + crat(b * 105.0 + 5.0) * (1.0 - smoothstep(0.15, 0.5, t)) + crat(b * 260.0 + 9.0) * (1.0 - smoothstep(0.06, 0.25, t)) + crat(b * 640.0 + 2.0) * (1.0 - smoothstep(0.02, 0.1, t)); vec3 kg = uRot * k.xyz; kg -= up * dot(kg, up); Nn = normalize(Nn - kg * 1.05 * pe); alb *= 1.0 + k.w * pe;
+    #endif
+  } }
   #endif
   #ifdef CHAO
-  float mx = uNivelMix;
+  float mx = 1.0 - smoothstep(0.5 * uNivelMix, 1.7 * uNivelMix, dist);
   vec3 cv = vCor.rgb * vCor.rgb, Nv = normalize(vN); float px = dist * 1000.0;
   float f1 = 1.0 - smoothstep(60.0, 350.0, px), f2 = 1.0 - smoothstep(400.0, 2500.0, px), f3 = 1.0 - smoothstep(4000.0, 16000.0, px);
   if (f3 > 0.0 && vCor.a < 0.5) {
@@ -112,6 +125,9 @@ void main() {
   float ls = uRa <= 1.0 ? 2.0 * dif / (dif + max(dot(Nn, -d), 0.05) + 0.12) : dif; dif = uRa <= 1.0 ? mix(dif, ls * 0.62, 0.6) : dif;
   vec3 amb = uBR * uHR + uBM * uHM; amb = amb / (1.0 + amb); float dia = smoothstep(-0.12, 0.45, ng);
   vec3 cor = alb * uLuz * (sol * dif + amb * dia * 0.42 * (0.6 + 0.4 * dot(Nn, up)) + 0.0025 + uBrilho.y * 0.03);
+  #ifdef CRATERA
+  cor *= mix(1.0, 0.66, smoothstep(0.002, 0.03, t)); // A câmera fecha um pouco a lente fora do chão.
+  #endif
   if (agua > 0.01) {
     vec3 W = up;
     #ifdef CHAO
@@ -193,13 +209,14 @@ export class Planetas {
       uMapa: { value: this.cinza }, uNormal: { value: this.vazio }, uLuzes: { value: null }, uNuvens: { value: null }, uAnel: { value: null }, uAnelR: { value: new T.Vector2(1, 2) },
       uOcl: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uNave: { value: new T.Vector4() }, uNaveEixo: { value: new T.Vector3(0, 1, 0) }, uGente: { value: new T.Vector4() }, uGenteEixo: { value: new T.Vector3(0, 1, 0) }, uBrilho: { value: new T.Vector3(1, 0, 0.001) },
     };
-    const def = { PASSOS: this.passos }; if (a.tipo === 'gasoso') def.GAS = 1; if (a.id === 'terra') { def.LUZES = 1; def.NUVENS = 1; } if (a.id === 'saturno') def.ANEL = 1; if (REAIS[a.id]) { def.REAL = 1; u.uReal = { value: new T.Vector2(...REAIS[a.id]) }; }
+    const def = { PASSOS: this.passos }; if (a.tipo === 'gasoso') def.GAS = 1; if (a.id === 'terra') { def.LUZES = 1; def.NUVENS = 1; } if (a.id === 'saturno') def.ANEL = 1; if (REAIS[a.id]) { def.REAL = 1; if (a.id === 'lua' || a.id === 'mercurio') def.CRATERA = 1; u.uReal = { value: new T.Vector2(...REAIS[a.id]) }; }
     const mat = (o) => new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_ASTRO, uniforms: o.u || u, defines: { ...def, ...o.d } });
     const k = { a, u, niveis: {} }; this.corpos[a.id] = k;
     k.esfera = new T.Mesh(this.geoE, mat({})); k.esfera.scale.setScalar(a.R); k.esfera.frustumCulled = false; this.cena.add(k.esfera);
     k.chao = new T.Group(); k.chao.matrixAutoUpdate = false; this.cena.add(k.chao);
-    // Três materiais: pedaços grandes usam o mapa, os pequenos usam a cor calculada no ponto.
-    k.mats = [0, 0.5, 1].map((m) => mat({ d: { CHAO: 1, PASSOS: Math.max(8, this.passos - 4) }, u: { ...u, uNivelMix: { value: m } } }));
+    // De longe vale o mapa; de perto, a cor calculada no ponto. A troca é pela distância, para não marcar a divisa dos pedaços.
+    let lado = a.R * 1.5708; while (lado / N > a.R * 6.2832 / 2048 * 1.2) lado /= 2;
+    k.mat = mat({ d: { CHAO: 1, PASSOS: Math.max(8, this.passos - 4) }, u: { ...u, uNivelMix: { value: lado } } });
     u.uNivelMix = { value: 0 };
     if (c) { k.ceu = new T.Mesh(this.geoC, new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_CEU, uniforms: u, defines: { PASSOS: this.passos + 4 }, side: T.BackSide, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.SrcAlphaFactor })); k.ceu.scale.setScalar(a.R * u.uRa.value * 1.002); k.ceu.renderOrder = 1; k.ceu.frustumCulled = false; this.cena.add(k.ceu); }
     const nuv = { terra: [7, 'nuvens', 0], venus: [62, 'venus-veu', 1], tita: [210, 'tita-veu', 1] }[a.id];
@@ -269,8 +286,8 @@ export class Planetas {
   chegou(w, m) {
     w.carga--; const g = this.voando.get(m.ch); this.voando.delete(m.ch); if (!g || this.pedacos.get(g.key) !== g) return;
     const ge = new T.BufferGeometry(), at = (n, v, k, nn) => ge.setAttribute(n, new T.BufferAttribute(v, k, nn)); at('position', m.pos, 3); at('nrm', m.nor, 4, true); at('cor', m.co, 4, true); at('det', m.det, 3); ge.setIndex(this.ind); ge.computeBoundingSphere();
-    const a = ASTRO[g.id], pas = a.R * 1.5708 / 2 ** g.n / N, tx = a.R * 6.2832 / 2048, k = pas > tx * 1.2 ? 0 : pas > tx * 0.45 ? 1 : 2; g.mi = m.mi; g.ma = m.ma;
-    g.malha = new T.Mesh(ge, this.corpos[g.id].mats[k]); g.malha.position.set(...m.C); g.malha.visible = false;
+    g.mi = m.mi; g.ma = m.ma;
+    g.malha = new T.Mesh(ge, this.corpos[g.id].mat); g.malha.position.set(...m.C); g.malha.visible = false;
   }
   limpa() {
     if (this.quadro % 30 || this.pedacos.size < 1400) return;
