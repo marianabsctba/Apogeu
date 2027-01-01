@@ -1,0 +1,14 @@
+// Confere se o corpo da tripulação reage como nos voos reais.
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { Tripulacao, radiacao } from '../js/tripulacao.js'; import { Mundo } from '../js/mundo.js'; import { ASTRO, paraT, entre, deLatLon } from '../js/astros.js';
+const novo = () => { const m = new Mundo({ t: paraT(new Date('2027-01-01T15:00:00Z')) }); return [m, new Tripulacao()]; };
+const voa = (T, m, g, s, h = 0.1) => { m.n.pouso = null; m.n.q = [0, 0, 0, 1]; m.g = g; m.ga = Math.hypot(...g); for (let t = 0; t < s; t += h) T.passo(h, h, m); };
+const D = 86400;
+test('4 g pelo peito: ninguém apaga', () => { const [m, T] = novo(); voa(T, m, [0, 4, 0], 300); assert.ok(T.p.every((p) => !p.apagado)); assert.ok(T.voo.pulso > 100); });
+test('9 g da cabeça aos pés: visão fecha e o piloto apaga em segundos', () => { const [m, T] = novo(); voa(T, m, [0, 0, 9], 2); assert.ok(T.fx.tunel > 0.3); voa(T, m, [0, 0, 9], 6); assert.ok(T.desmaiado); voa(T, m, [0, 1, 0], 40); assert.ok(!T.desmaiado); });
+test('4 g ao contrário: visão vermelha', () => { const [m, T] = novo(); voa(T, m, [0, 0, -4], 2); assert.ok(T.fx.verm > 0.5); });
+test('enjoo passa em poucos dias; rosto incha; plasma cai', () => { const [m, T] = novo(); voa(T, m, [0, 0, 0], D * 0.6, 600); assert.ok(T.p[3].enjoo > 0.5); assert.ok(T.p[0].inchado > 0.7); voa(T, m, [0, 0, 0], D * 6, 600); assert.ok(T.p[3].enjoo < 0.1); assert.ok(T.p[0].plasma < 0.9 && T.p[0].plasma > 0.85); });
+test('seis meses: osso perde ~7% sem exercício e ~2,4% com', () => { for (const [ex, a, b] of [[false, 0.91, 0.94], [true, 0.97, 0.98]]) { const [m, T] = novo(); T.exercicio = ex; voa(T, m, [0, 0, 0], 182 * D, 3600); assert.ok(T.p[0].osso > a && T.p[0].osso < b, String(T.p[0].osso)); } });
+test('passo grande ou pequeno dá o mesmo resultado', () => { const r = [600, 43200].map((h) => { const [m, T] = novo(); voa(T, m, [0, 0, 0], 60 * D, h); return [T.p[0].osso, T.p[0].plasma, T.p[0].dose]; }); r[0].forEach((x, i) => assert.ok(Math.abs(x - r[1][i]) < 0.03 * Math.max(1, x))); });
+test('radiação: estação ~0,65, Lua 1,37, Marte 0,67, Io mata em dias', () => { const [m] = novo(); m.n.pouso = null; m.n.r = [6371 + 410, 0, 0]; assert.ok(Math.abs(radiacao(m) - 0.65) < 0.3); m.pousaEm(ASTRO.lua, deLatLon(0, 0)); assert.equal(radiacao(m), 1.37); m.pousaEm(ASTRO.marte, deLatLon(0, 0)); assert.equal(radiacao(m), 0.67); m.pousaEm(ASTRO.io, deLatLon(0, 0)); const r = radiacao(m, true); assert.ok(r > 20000 && r < 40000, String(r)); m.pousaEm(ASTRO.calisto, deLatLon(0, 0)); assert.ok(radiacao(m) < 2); });
+test('voltar ao peso depois de um mês dá tontura que passa em dias', () => { const [m, T] = novo(); voa(T, m, [0, 0, 0], 30 * D, 3600); m.pousaEm(ASTRO.terra, deLatLon(0, 0)); m.avanca(0.1); T.passo(1, 1, m); assert.ok(T.p[1].tonto > 0.8); for (let i = 0; i < 24 * 7; i++) T.passo(3600, 1, m); assert.ok(T.p[1].tonto < 0.05); });
