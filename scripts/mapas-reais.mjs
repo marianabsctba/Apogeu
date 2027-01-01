@@ -1,0 +1,30 @@
+// Adapta os mapas do Solar System Scope (CC BY 4.0) para o jogo: cor menos saturada, brilho, mar, céu e anel.
+// Baixe os arquivos 2k de https://www.solarsystemscope.com/textures/ e rode: node scripts/mapas-reais.mjs <pasta>
+import sharp from 'sharp'; import { deEquatorial } from '../js/astros.js';
+const P = process.argv[2], L = 2048, A = 1024, c8 = (v) => Math.max(0, Math.min(255, Math.round(v))), lum = (r, g, b) => r * 0.3 + g * 0.59 + b * 0.11;
+const le = async (n, f = (s) => s) => (await f(sharp(`${P}/${n}`)).resize(L, A, { fit: 'fill' }).removeAlpha().toColourspace('srgb').raw().toBuffer());
+// As bordas esquerda e direita são o mesmo meridiano: aproxima as duas para não aparecer a emenda.
+const emenda = (b) => { const K = 24; for (let y = 0; y < A; y++) for (let c = 0; c < 3; c++) { const i = y * L * 3 + c, j = i + (L - 1) * 3, d = (b[j] - b[i]) / 2; for (let k = 0; k < K; k++) { const f = d * (1 - k / K); b[i + k * 3] = c8(b[i + k * 3] + f); b[j - k * 3] = c8(b[j - k * 3] - f); } } return b; };
+const salva = (b, n, q = 86) => (emenda(b), sharp(Buffer.from(b.buffer), { raw: { width: L, height: A, channels: 3 } }).webp({ quality: q, effort: 5 }).toFile(`mapas/${n}.webp`));
+// [arquivo, saída, saturação, brilho médio desejado, tinta]
+const LISTA = [['mercury.jpg', 'mercurio', 1, 128, [1.05, 1, 0.94]], ['venus_surface.jpg', 'venus', 0.85, 96, [1, 1, 1]], ['venus_atmosphere.jpg', 'venus-veu', 0.7, 200, [1, 1, 1]], ['mars.jpg', 'marte', 0.72, 120, [0.95, 1.07, 0.88]], ['moon.jpg', 'lua', 0.35, 124, [1.01, 1, 0.98]], ['jupiter.jpg', 'jupiter', 0.9, 152, [1.04, 1, 0.94]], ['saturn.jpg', 'saturno', 0.9, 186, [1, 1, 0.97]], ['uranus.jpg', 'urano', 0.9, 198, [1, 1, 1]], ['neptune.jpg', 'netuno', 0.62, 134, [1, 1.08, 1]]];
+await Promise.all(LISTA.map(async ([de, para, sat, alvo, t]) => {
+  const b = await le(de), o = new Uint8Array(b.length); let s = 0, w = 0; for (let y = 0; y < A; y += 4) { const k = Math.sin((y + .5) / A * Math.PI); for (let x = 0; x < L; x += 4) { const i = (y * L + x) * 3; s += lum(b[i], b[i + 1], b[i + 2]) * k; w += k; } }
+  const g = alvo / (s / w); for (let i = 0; i < b.length; i += 3) { const l = lum(b[i], b[i + 1], b[i + 2]); for (let c = 0; c < 3; c++) o[i + c] = c8((l + (b[i + c] - l) * sat) * g * t[c]); } await salva(o, para); console.log(para, 'ganho', g.toFixed(2));
+}));
+// Terra: o mar do mapa é azul chapado; o jogo soma o azul do ar por cima, então ele escurece aqui.
+{ const b = await le('earth_daymap.jpg'), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 3) { const [r, g, a] = [b[i], b[i + 1], b[i + 2]], k = Math.max(0, Math.min(1, (a - Math.max(r, g) - 12) / 30)), l = lum(r, g, a), s = 0.85; o[i] = c8((l + (r - l) * s) * (1 - k) + k * r * 0.22); o[i + 1] = c8((l + (g - l) * s) * (1 - k) + k * g * 0.42); o[i + 2] = c8((l + (a - l) * s) * (1 - k) + k * a * 0.48); } await salva(o, 'terra'); }
+{ const b = await le('earth_clouds.jpg'), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 3) o[i] = o[i + 1] = o[i + 2] = c8((b[i] - 26) * 1.15); await salva(o, 'nuvens', 82); }
+// Luzes: tira o azul do continente e deixa só as cidades.
+{ const b = await le('earth_nightmap.jpg'), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 3) { const v = Math.max(0, b[i] - b[i + 2] * 0.62 - 6) * 1.5; o[i] = c8(v); o[i + 1] = c8(v * 0.86); o[i + 2] = c8(v * 0.58); } await salva(o, 'luzes', 82); }
+await salva(new Uint8Array(await le('sun.jpg')), 'sol', 80);
+// Desfoque com casas decimais: a imagem é tão escura que tem poucos degraus de brilho.
+function borra(b, r) { let a = Float32Array.from(b); for (let v = 0; v < 3; v++) for (const eixo of [0, 1]) { const o = new Float32Array(a.length), [N, M] = eixo ? [L, A] : [A, L]; for (let n = 0; n < N; n++) for (let c = 0; c < 3; c++) { const p = (k) => { k = eixo ? Math.max(0, Math.min(A - 1, k)) : (k + L) % L; return (eixo ? k * L + n : n * L + k) * 3 + c; }; let s = 0; for (let k = -r; k <= r; k++) s += a[p(k)]; for (let k = 0; k < M; k++) { o[p(k)] = s / (2 * r + 1); s += a[p(k + r + 1)] - a[p(k - r)]; } } a = o; } return a; }
+// Via Láctea: sai das coordenadas da galáxia e perde as estrelas soltas, que o jogo já desenha uma a uma.
+{ const b = borra(await le('stars_milky_way.jpg', (s) => s.median(13)), 6), o = new Uint8Array(b.length), N = deEquatorial(192.86, 27.13), C = deEquatorial(266.4, -28.94), D = [N[1] * C[2] - N[2] * C[1], N[2] * C[0] - N[0] * C[2], N[0] * C[1] - N[1] * C[0]], dt = (a, q) => a[0] * q[0] + a[1] * q[1] + a[2] * q[2];
+  for (let y = 0; y < A; y++) for (let x = 0; x < L; x++) {
+    const u = (x + .5) / L * 2 * Math.PI, v = (y + .5) / A * Math.PI, d = [-Math.cos(u) * Math.sin(v), Math.cos(v), Math.sin(u) * Math.sin(v)], lat = Math.asin(dt(d, N)), lon = Math.atan2(dt(d, D), dt(d, C));
+    const X = ((0.5 - lon / 2 / Math.PI) * L - .5 + L) % L, Y = Math.max(0, Math.min(A - 1.001, (0.5 + lat / Math.PI) * A - .5)), x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0, p = (a, q, c) => b[(q * L + a % L) * 3 + c], i = (y * L + x) * 3, k = [0, 1, 2].map((c) => (p(x0, y0, c) * (1 - fx) + p(x0 + 1, y0, c) * fx) * (1 - fy) + (p(x0, y0 + 1, c) * (1 - fx) + p(x0 + 1, y0 + 1, c) * fx) * fy), l = lum(...k), gr = Math.random() - .5; for (let c = 0; c < 3; c++) o[i + c] = c8(235 * (1 - Math.exp(-Math.max(0, (l + (k[c] - l) * 0.45) * [1.35, 1.25, 1.1][c] * 15 - 5) / 190)) + gr);
+  } await salva(o, 'via-lactea', 84); }
+// Anéis de Saturno: uma linha do centro para fora, de 74.500 a 140.220 km.
+{ const { data: b, info } = await sharp(`${P}/saturn_ring_alpha.png`).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), o = Buffer.alloc(L * 4 * 4); for (let x = 0; x < L; x++) { const i = (60 * info.width + x) * 4; for (let y = 0; y < 4; y++) { const j = (y * L + x) * 4; o[j] = c8(b[i] * 1.5 + 4); o[j + 1] = c8(b[i + 1] * 1.45 + 2); o[j + 2] = c8(b[i + 2] * 1.3); o[j + 3] = x < 130 ? Math.min(40, b[i + 3]) * Math.min(1, x / 20) : b[i + 3]; } } await sharp(o, { raw: { width: L, height: 4, channels: 4 } }).webp({ lossless: true }).toFile('mapas/anel.webp'); }

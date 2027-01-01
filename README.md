@@ -39,7 +39,8 @@ No celular há manche e botões na tela. A viagem fica guardada só no seu naveg
 - A nave usa um motor de fusão que ainda não existe. Com foguete químico, a viagem a Netuno levaria mais de uma década.
 - Só um astro puxa a nave por vez (cônicas emendadas).
 - A posição das luas na órbita é aproximada.
-- O relevo dos outros mundos é inventado, no estilo de cada lugar. Não é um mapa.
+- A aparência de Mercúrio, Vênus, Terra, Lua, Marte e dos planetas gasosos vem de mapas baseados em dados da NASA. As partes ainda não mapeadas foram completadas pelos autores dos mapas.
+- O relevo sob os seus pés é inventado, no estilo de cada lugar. Nas outras luas, em Ceres e em Plutão, as cores também são.
 - Os números de saúde são estimativas para o jogo. Não servem como orientação médica.
 
 ## Rodar no seu computador
@@ -58,6 +59,7 @@ O código é livre, com licença MIT. O resto vem de:
 
 - [three.js](https://threejs.org), licença MIT.
 - Órbitas: elementos aproximados do JPL. Eixos de rotação: IAU.
+- Mapas dos planetas, da Lua, do Sol, dos anéis de Saturno e da Via Láctea: [Solar System Scope](https://www.solarsystemscope.com/textures/) (INOVE), licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt-br). Foram modificados: cor, brilho, mar mais escuro, estrelas soltas removidas e projeção do céu (`scripts/mapas-reais.mjs`).
 - Contorno dos continentes: [Natural Earth](https://www.naturalearthdata.com), domínio público.
 - Pessoas: geradas com [MakeHuman](http://www.makehumancommunity.org)/MPFB, só com peças CC0.
 - Traje: modelo Mark III da coleção [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources), com o emblema da NASA retirado. A NASA não participa nem endossa este jogo.

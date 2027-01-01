@@ -1,11 +1,13 @@
 // Desenha os mapas dos astros em mapas/*.webp a partir de js/relevo.js.
 // Uso: node scripts/gerar-mapas.mjs [astro ...]
+// Sem nomes, pula os que usam mapa de verdade (veja mapas-reais.mjs), menos o relevo deles.
 import { Worker, isMainThread, workerData } from 'node:worker_threads'; import os from 'node:os'; import sharp from 'sharp';
 import { ASTROS, ASTRO, deLatLon } from '../js/astros.js'; import { altura, cor, corGas, fundo, nuvem, veu } from '../js/relevo.js'; import { carregaTerra } from './terra-node.mjs';
 const L = +process.env.LARG || 2048, A = L / 2, sem = ASTROS.filter((a) => a.tipo !== 'estrela').map((a) => a.id), B = 64;
 const salva = (b, n, c, q = 82) => sharp(Buffer.from(b.buffer), { raw: { width: L, height: A, channels: c } }).webp({ quality: q, effort: 5 }).toFile(`mapas/${n}.webp`);
+const REAIS = ['mercurio', 'venus', 'marte', 'lua', 'terra', 'jupiter', 'saturno', 'urano', 'netuno'], FORCA = process.argv.length > 2;
 if (isMainThread) {
-  const fila = (process.argv.length > 2 ? process.argv.slice(2) : [...sem, 'nuvens', 'luzes', 'venus-veu', 'tita-veu', 'via-lactea']), n = Math.max(2, Math.min(10, os.cpus().length - 4)); const t0 = Date.now();
+  const fila = (process.argv.length > 2 ? process.argv.slice(2) : [...sem.filter((x) => !REAIS.includes(x) || ASTRO[x].tipo !== 'gasoso'), 'tita-veu']), n = Math.max(2, Math.min(10, os.cpus().length - 4)); const t0 = Date.now();
   await Promise.all(Array.from({ length: n }, async () => { while (fila.length) { const id = fila.shift(); await new Promise((ok, er) => new Worker(new URL(import.meta.url), { workerData: id }).on('exit', ok).on('error', er)); console.log(id, ((Date.now() - t0) / 1000).toFixed(0) + 's'); } }));
 } else {
   const id = workerData, a = ASTRO[id], px = new Uint8Array(L * A * 3), dir = (x, y) => deLatLon(90 - (y + .5) / A * 180, (x + .5) / L * 360 - 180), c8 = (v) => Math.max(0, Math.min(255, Math.round(v)));
@@ -33,6 +35,6 @@ if (isMainThread) {
     for (let y = 0; y < A; y++) for (let x = 0; x < L; x++) { const d = dir(x, y), i = y * L + x, h = id === 'terra' ? fundo(d, p) : altura(a, d, p), c = cor(a, d, h, p); H[i] = Math.max(h, id === 'terra' ? 0 : -99); W[i] = c8(c[3] * 255); px[i * 3] = c8(c[0]); px[i * 3 + 1] = c8(c[1]); px[i * 3 + 2] = c8(c[2]); }
     const N = new Uint8Array(L * A * 3);   // R: inclinação para leste, G: para norte, B: água
     for (let y = 0; y < A; y++) { const k = Math.max(.08, Math.cos((.5 - (y + .5) / A) * Math.PI)); for (let x = 0; x < L; x++) { const i = y * L + x, e = (H[y * L + (x + 1) % L] - H[y * L + (x + L - 1) % L]) / (2 * p * k), n = (H[Math.max(0, y - 1) * L + x] - H[Math.min(A - 1, y + 1) * L + x]) / (2 * p); N[i * 3] = c8(128 + 127 * Math.tanh(e * 2.5)); N[i * 3 + 1] = c8(128 + 127 * Math.tanh(n * 2.5)); N[i * 3 + 2] = W[i]; } }
-    await salva(px, id, 3, 84); await salva(N, id + '-n', 3, 80);
+    if (FORCA || !REAIS.includes(id)) await salva(px, id, 3, 84); await salva(N, id + '-n', 3, 80);
   }
 }

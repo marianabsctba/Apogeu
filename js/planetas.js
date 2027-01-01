@@ -7,6 +7,8 @@ import { AR, RUIDO, RUIDO_D, VERT_LOG } from './sombra.glsl.js';
 import { sub, mod, dot, uni, esc } from './vetor.js';
 
 // Espalhamento por km (gás e poeira; e = quanto a poeira barra, onde ela também absorve o azul), alturas de escala e direção preferida da luz.
+// Astros com mapa de verdade: brilho médio da cor calculada no ponto e força do relevo desenhado por cima.
+const REAIS = { lua: [0.33, 0.45], mercurio: [0.228, 0.45], marte: [0.262, 0.8], venus: [0.132, 0.6] };
 const CEU = {
   terra: { r: [5.8e-3, 13.5e-3, 33.1e-3], m: [3.2e-3, 3.2e-3, 3.2e-3], hr: 8, hm: 1.3, g: 0.78, topo: 90 },
   marte: { r: [5e-4, 6e-4, 7e-4], m: [7.5e-3, 5.2e-3, 3.1e-3], hr: 11, hm: 11, g: 0.55, topo: 110 },
@@ -45,7 +47,7 @@ const FRAG_ASTRO = `
 ${AR}
 ${RUIDO}
 ${RUIDO_D}
-varying vec3 vP; uniform float uR, uTempo, uNivelMix; uniform mat3 uRot; uniform sampler2D uMapa, uNormal, uLuzes, uNuvens, uAnel;
+varying vec3 vP; uniform float uR, uTempo, uNivelMix; uniform vec2 uReal; uniform mat3 uRot; uniform sampler2D uMapa, uNormal, uLuzes, uNuvens, uAnel;
 uniform vec4 uOcl[4]; uniform vec2 uAnelR; uniform vec4 uNave; uniform vec3 uNaveEixo; uniform vec4 uGente; uniform vec3 uGenteEixo; uniform vec3 uBrilho;
 #ifdef CHAO
 centroid varying vec4 vCor; varying vec3 vDet, vN; centroid varying vec3 vTr, vEsp;
@@ -61,8 +63,15 @@ void main() {
   vec3 alb = le4(uMapa, uv, dx, dy).rgb; vec3 Nn = up; float agua = 0.0;
   #ifndef GAS
   vec3 nm = le4(uNormal, uv, dx, dy).rgb; agua = nm.b; vec2 s = (nm.rg * 255.0 - 128.0) / 127.5; s = clamp(s, -0.97, 0.97); s = 0.5 * log((1.0 + s) / (1.0 - s)) / 2.5 * 1.35;
+  #ifdef REAL
+  s *= uReal.y;
+  #endif
   float clat = max(length(b.xz), 1e-4); vec3 le = vec3(b.z, 0.0, -b.x) / clat, no = vec3(-b.y * b.x / clat, clat, -b.y * b.z / clat);
   le = uRot * le; no = uRot * no; Nn = normalize(up - le * s.x - no * s.y);
+  #endif
+  #ifdef REAL
+  // O mapa tem um ponto a cada vários quilômetros: de perto, completa com relevo miúdo.
+  { float pe = 1.0 - smoothstep(0.15, 0.9, t); if (pe > 0.0) { vec4 n = rdd(b * 170.0, 1e5) * 0.5 + rdd(b * 410.0 + 3.0, 1e5) * 0.3, m = rdd(b * 1100.0 + 7.0, 1e5) * 0.22 + rdd(b * 2900.0, 1e5) * 0.16; n += m; vec3 gr = uRot * n.yzw; gr -= up * dot(gr, up); Nn = normalize(Nn - gr * 0.2 * pe * uReal.y); alb *= 1.0 + (n.x - 0.59) * 0.5 * pe; } }
   #endif
   #ifdef CHAO
   float mx = uNivelMix;
@@ -74,6 +83,9 @@ void main() {
     if (f1 > 0.0) { vec4 n = rdd(q * 6.25, 6400.0); gr += n.yzw * 0.12 * f1; g += (n.x - 0.5) * 0.18 * f1; float p0 = 1.0 - smoothstep(8.0, 40.0, px); if (p0 > 0.0) { n = rdd(q * 25.0, 25600.0); gr += n.yzw * 0.14 * p0; g += (n.x - 0.5) * 0.2 * p0; } }
     cv *= 1.0 + g; gr = uRot * gr; Nv = normalize(Nv - (gr - Nv * dot(gr, Nv)) * (1.0 - smoothstep(0.6, 1.0, vCor.r * vCor.g) * 0.4));
   }
+  #ifdef REAL
+  cv = alb * pow(clamp(dot(cv, vec3(0.3, 0.59, 0.11)) / uReal.x, 0.3, 2.5), 0.7);
+  #endif
   alb = mix(alb, cv, mx); Nn = normalize(mix(Nn, Nv, mx)); agua = mix(agua, vCor.a, mx);
   #endif
   #ifdef GAS
@@ -106,7 +118,7 @@ void main() {
     if (dist < 30.0) { vec3 q = vDet * 1000.0; float f = (1.0 - smoothstep(3.0, 30.0, dist)) * 0.1; W = normalize(up + f * (vec3(rd(q / 8.0 + uTempo * 9000.0, 128.0), rd(q.yzx / 5.12 - uTempo * 9000.0, 200.0), rd(q.zxy / 2.0 + uTempo * 15000.0, 512.0)) - 0.5)); }
     #endif
     vec3 h = normalize(uSol - d); float fr = 0.02 + 0.98 * pow(1.0 - max(dot(W, -d), 0.0), 5.0);
-    cor += agua * sol * uLuz * (pow(max(dot(W, h), 0.0), 260.0) * 5.0 + pow(max(dot(W, h), 0.0), 40.0) * 0.16) * smoothstep(0.0, 0.1, ng);
+    cor += agua * sol * uLuz * (pow(max(dot(W, h), 0.0), 260.0) * mix(5.0, 0.7, smoothstep(0.01, 0.4, t)) + pow(max(dot(W, h), 0.0), 40.0) * 0.16) * smoothstep(0.0, 0.1, ng);
     cor = mix(cor, amb * dia * uLuz * vec3(0.75, 0.85, 1.0) * 0.5, agua * fr * 0.85);
   }
   #ifdef LUZES
@@ -181,7 +193,7 @@ export class Planetas {
       uMapa: { value: this.cinza }, uNormal: { value: this.vazio }, uLuzes: { value: null }, uNuvens: { value: null }, uAnel: { value: null }, uAnelR: { value: new T.Vector2(1, 2) },
       uOcl: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uNave: { value: new T.Vector4() }, uNaveEixo: { value: new T.Vector3(0, 1, 0) }, uGente: { value: new T.Vector4() }, uGenteEixo: { value: new T.Vector3(0, 1, 0) }, uBrilho: { value: new T.Vector3(1, 0, 0.001) },
     };
-    const def = { PASSOS: this.passos }; if (a.tipo === 'gasoso') def.GAS = 1; if (a.id === 'terra') { def.LUZES = 1; def.NUVENS = 1; } if (a.id === 'saturno') def.ANEL = 1;
+    const def = { PASSOS: this.passos }; if (a.tipo === 'gasoso') def.GAS = 1; if (a.id === 'terra') { def.LUZES = 1; def.NUVENS = 1; } if (a.id === 'saturno') def.ANEL = 1; if (REAIS[a.id]) { def.REAL = 1; u.uReal = { value: new T.Vector2(...REAIS[a.id]) }; }
     const mat = (o) => new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_ASTRO, uniforms: o.u || u, defines: { ...def, ...o.d } });
     const k = { a, u, niveis: {} }; this.corpos[a.id] = k;
     k.esfera = new T.Mesh(this.geoE, mat({})); k.esfera.scale.setScalar(a.R); k.esfera.frustumCulled = false; this.cena.add(k.esfera);
@@ -195,16 +207,14 @@ export class Planetas {
     if (a.id === 'saturno' || a.id === 'urano') this.anel(k);
   }
   anel(k) {
-    const sat = k.a.id === 'saturno', r0 = sat ? 66900 : 41000, r1 = sat ? 141000 : 51600, L = 2048, px = new Uint8Array(L * 4); let w = 0, w2 = 0;
+    const sat = k.a.id === 'saturno', r0 = sat ? 74500 : 41000, r1 = sat ? 140220 : 51600, L = 2048, px = new Uint8Array(L * 4);
     for (let i = 0; i < L; i++) {
-      const r = r0 + (r1 - r0) * i / L; w += (Math.sin(i * 12.9898) * 43758.5453 % 1) * 0.5 - w * 0.25; w2 += (Math.sin(i * 78.233) * 24634.6345 % 1) * 0.16 - w2 * 0.04; let a = 0, c = [214, 196, 160];
-      if (sat) {
-        if (r < 74510) a = 0.03; else if (r < 92000) { a = 0.14 + w * 0.1 + (r - 74510) / 17490 * 0.1; c = [150, 138, 118]; } else if (r < 117580) { a = 0.86 + w * 0.22 + w2 * 0.25; c = [222 + w * 30, 200 + w * 30, 162 + w * 26]; } else if (r < 122170) { a = 0.07 + w * 0.08; c = [150, 140, 122]; } else if (r < 136775) { a = 0.62 + w * 0.1 + w2 * 0.1; c = [200, 184, 154]; if (Math.abs(r - 133589) < 190) a = 0.02; if (Math.abs(r - 136505) < 45) a = 0.05; } else if (Math.abs(r - 140180) < 120) a = 0.22;
-      } else { for (const [q, l, o] of [[41837, 12, 0.2], [42234, 12, 0.2], [42571, 12, 0.2], [44718, 14, 0.3], [45661, 14, 0.3], [47176, 12, 0.2], [47627, 12, 0.25], [48300, 14, 0.3], [51149, 60, 0.75]]) if (Math.abs(r - q) < l) a = o; c = [92, 92, 96]; }
+      const r = r0 + (r1 - r0) * i / L; let a = 0, c;
+      for (const [q, l, o] of [[41837, 12, 0.2], [42234, 12, 0.2], [42571, 12, 0.2], [44718, 14, 0.3], [45661, 14, 0.3], [47176, 12, 0.2], [47627, 12, 0.25], [48300, 14, 0.3], [51149, 60, 0.75]]) if (Math.abs(r - q) < l) a = o; c = [92, 92, 96];
       px.set([c[0], c[1], c[2], Math.max(0, Math.min(1, a)) * 255], i * 4);
     }
     const t = new T.DataTexture(px, L, 1); t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
-    k.u.uAnel.value = t; k.u.uAnelR.value.set(r0 / k.a.R, r1 / k.a.R);
+    k.u.uAnel.value = t; if (sat) { const q = this.textura('anel'); q.wrapS = T.ClampToEdgeWrapping; k.u.uAnel.value = q; } k.u.uAnelR.value.set(r0 / k.a.R, r1 / k.a.R);
     const g = new T.RingGeometry(r0 * 0.99, r1 * 1.01, 360, 1); g.rotateX(-Math.PI / 2);
     k.anel = new T.Mesh(g, new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_ANEL, uniforms: k.u, defines: { PASSOS: 4 }, transparent: true, side: T.DoubleSide, depthWrite: false })); k.anel.renderOrder = 3; k.anel.frustumCulled = false; this.cena.add(k.anel);
   }
