@@ -10,6 +10,7 @@ Simulador de voo espacial em forma de jogo, no navegador. O sistema solar em esc
 
 - Decolar de Alcântara, no Maranhão, na mão ou com o piloto automático.
 - Viajar para planetas, luas e planetas anões, pousar e sair a pé.
+- Entrar na cabine: a tripulação presa no banco ou flutuando, a Pantera, janelas para o lado de fora de verdade e comida de astronauta para tocar e servir.
 - Visitar 23 lugares conhecidos, como o local de pouso da Apollo 11, o Monte Olimpo e a praia de metano de Titã.
 - Fincar bandeira, colher amostras e cumprir 15 missões.
 - Acompanhar o que o voo faz com o corpo de cada tripulante: força G, desmaio, enjoo, rosto inchado, perda de músculo e osso, radiação e saudade de casa.
@@ -24,7 +25,7 @@ Há dois modos: **Exploração**, com combustível sem fim e atalhos entre plane
 | W S A D, Q E | aponta e rola a nave (a pé: anda) |
 | R F, Z X | mais ou menos motor, motor no máximo ou desligado |
 | , . | tempo mais lento ou mais rápido |
-| M, V | mapa, troca de câmera |
+| M, V, I | mapa, troca de câmera, cabine |
 | B, espaço, F, C | sai da nave, pula, finca bandeira, colhe amostra |
 | G | libera até 11 g (a tripulação sofre) |
 

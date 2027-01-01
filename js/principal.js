@@ -9,7 +9,7 @@ import { Tripulacao, PESSOAS, radiacao } from './tripulacao.js';
 import { MISSOES, FATOS, PERDA, distLocal } from './missoes.js';
 import { LOCAIS } from './locais.js';
 import { altura, usaTerra } from './relevo.js';
-import { ASTROS, ASTRO, UA, C_LUZ, paraT, paraData, deLatLon, paraLatLon, entre, base, praFora } from './astros.js';
+import { ASTROS, ASTRO, UA, C_LUZ, paraT, paraData, deLatLon, paraLatLon, entre, base, praFora, praDentro } from './astros.js';
 import { soma, sub, esc, maisK, dot, mod, uni, cruz, plano, limita, suave, qBase, qRot, qConj, qMul, qEixo } from './vetor.js';
 
 const $ = (i) => document.getElementById(i), CHAVE = 'apogeu-1';
@@ -62,9 +62,9 @@ async function abre() {
 function comeca(novo) {
   $('inicio').hidden = true; $('hud').hidden = false; jogando = true; som.acorda(); rostos ||= new Rostos($('rostos')); if (!$('nomes').children.length) montaHud(); cam.az = 0.7; cam.el = 0.14; cam.d = 0.055; C.bandeiras(corpo.bandeiras);
   if (novo) { guarda(true); diz('Iara', 'Tripulação presa nos bancos, gata na caixa de transporte. Quando quiser, toque em “Entrar em órbita”.'); setTimeout(() => jogando && m.n.pouso && diz('Davi', 'Se preferir na mão: R aumenta o motor, W, A, S e D viram a nave.'), 7000); }
-  else guarda(true); dicaFim();
+  else guarda(true); dicaFim(); setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { if (!navigator.connection?.saveData) carregaCabine(); }), 15000);
 }
-function amanhece(alvo) { for (let k = 0; k < 6000; k++) { m.segue(); const s = solAlt(m.n.r), B = m.B, leste = cruz(B.Y, uni(m.n.r)), sobe = dot(uni(sub(entre(m.n.astro, ASTRO.sol, m.t).r, m.n.r)), leste) * Math.sign(m.n.astro.giro) > 0; if (s > alvo - 0.03 && s < alvo + 0.05 && sobe) return true; m.t += Math.max(60, 6.2832 / Math.abs(m.n.astro.giro) / 900); } return false; }
+function amanhece(alvo, tarde = false) { for (let k = 0; k < 6000; k++) { m.segue(); const s = solAlt(m.n.r), B = m.B, leste = cruz(B.Y, uni(m.n.r)), sobe = dot(uni(sub(entre(m.n.astro, ASTRO.sol, m.t).r, m.n.r)), leste) * Math.sign(m.n.astro.giro) > 0 !== tarde; if (s > alvo - 0.03 && s < alvo + 0.05 && sobe) return true; m.t += Math.max(60, 6.2832 / Math.abs(m.n.astro.giro) / 900); } return false; }
 const solAlt = (r) => dot(uni(sub(entre(m.n.astro, ASTRO.sol, m.t).r, r)), uni(r));
 function le() { try { return JSON.parse(localStorage.getItem(CHAVE)); } catch { return null; } }
 function foto() { return { m: m.salva(), t: trip.salva(), c: corpo }; }
@@ -88,7 +88,7 @@ function hud() {
   txt('lugar', a.nome + (eva ? ', a pé' : n.pouso ? (perto ? ' · ' + perto.nome.split(',')[0] : ', no chão') : o.e < 1 && o.rp > a.R + (a.ar ? a.topoAr : 0) ? ', em órbita' : ''));
   txt('data', paraData(m.t).toLocaleString('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' UTC' + (trip.luz > 1.5 ? ` · sinal da Terra: ${dura(trip.luz)}` : ''));
   const w = m.warpReal || 1; txt('ritmo', w >= 86400 ? num(w / 86400, 1) + ' dias/s' : w >= 3600 ? num(w / 3600, 1) + ' h/s' : num(w) + '×');
-  txt('fase', c ? `Piloto automático: ${(FASES[piloto.fase] || 'Calculando').toLowerCase()}${piloto.t?.alvo && piloto.t.tipo === 'viajar' ? ' · ' + piloto.t.alvo.nome : ''}${piloto.ultimo?.resta > 60 && !piloto.ultimo.a ? ' (' + dura(piloto.ultimo.resta) + ')' : ''}` : eva ? 'WASD anda, espaço pula, F bandeira, C amostra, B volta' : '');
+  txt('fase', c ? `Piloto automático: ${(FASES[piloto.fase] || 'Calculando').toLowerCase()}${piloto.t?.alvo && piloto.t.tipo === 'viajar' ? ' · ' + piloto.t.alvo.nome : ''}${piloto.ultimo?.resta > 60 && !piloto.ultimo.a ? ' (' + dura(piloto.ultimo.resta) + ')' : ''}` : eva ? 'WASD anda, espaço pula, F bandeira, C amostra, B volta' : C.interior ? 'Toque na comida, na gata ou em alguém. Arraste para olhar.' : '');
   const h = eva ? eva.ar * 1000 : 0, vc = m.velChao, up = uni(n.r);
   txt('t-alt', eva ? 'Altura do pulo' : baixo ? 'Altura do chão' : 'Altitude'); txt('alt', eva ? num(h, 1) + ' m' : dist(baixo && a.tipo === 'rochoso' ? m.altChao : m.altMar)); txt('vz', n.pouso ? '0 m/s' : veloc(dot(vc, up)));
   txt('t-vel', baixo || n.pouso ? 'Veloc. no chão' : 'Veloc. orbital'); txt('vel', n.pouso ? veloc(eva ? eva.vel / 1000 : 0) : veloc(mod(baixo ? vc : n.v)));
@@ -177,7 +177,7 @@ function abrePouso() {
   caixa((d) => { d.append(el('h3', '', 'Pousar ' + em(a))); const l = el('div', 'lista'), vai = (x, nome) => { fecha(); fechaFicha(); m.warpAuto = true; piloto.pousar(x); sairMapa(); diz('Davi', `Descendo ${nome}. Cintos apertados.`); }, b0 = el('button'); b0.append(el('span', '', 'O lugar mais à mão'), el('small', '', 'Desce na rota atual, sem gastar tempo.')); b0.onclick = () => vai(null, 'no caminho'); l.append(b0);
     for (const x of LOCAIS) if (x.astro === a.id) { const b = el('button'); b.append(el('span', '', x.nome), el('small', '', x.texto)); b.onclick = () => m.livre ? caixa((e) => { e.append(el('h3', '', x.nome), el('p', '', x.texto)); rodape(e, ['Pousar num piscar', () => { fecha(); piloto.para(); pousaJa(x); }], ['Descer voando', () => vai(x.d, 'em ' + x.nome), 'forte']); }) : vai(x.d, 'em ' + x.nome); l.append(b); } d.append(l); rodape(d, ['Fechar', fecha]); });
 }
-function pousaJa(x) { cortina(); const a = ASTRO[x.astro], p = x.m && x.id !== 'alcantara' ? uni(soma(x.d, esc(uni(cruz([0, 1, 0], x.d)), -0.03 / a.R))) : x.d; m.n.v = [0, 0, 0]; m.pousaEm(a, p); amanhece(0.4); m.g = esc(uni(m.n.r), a.g0 / 0.00980665); m.avisa('pousou', { astro: a, d: p, vz: 1, vh: 0, incl: 0 }); sairMapa(); cam.d = 0.05; }
+function pousaJa(x) { cortina(); const a = ASTRO[x.astro], p = x.m && x.id !== 'alcantara' ? uni(soma(x.d, esc(uni(cruz([0, 1, 0], x.d)), -0.03 / a.R))) : x.d; m.n.v = [0, 0, 0]; m.pousaEm(a, p); amanhece(0.5, true); m.g = esc(uni(m.n.r), a.g0 / 0.00980665); m.avisa('pousou', { astro: a, d: p, vz: 1, vh: 0, incl: 0 }); sairMapa(); cam.d = 0.05; }
 function abreMissoes() { caixa((d) => { d.append(el('h3', '', `Missões (${corpo.feitas.length} de ${MISSOES.length})`)); const u = el('ul', 'lista'); for (const x of MISSOES) { const ok = corpo.feitas.includes(x.id), l = el('li', 'missao' + (ok ? ' feita' : '')); l.append(el('span', '', ok ? '●' : '○'), el('span', '', x.nome), el('small', '', x.texto)); u.append(l); } d.append(u); const n = Object.entries(corpo.amostras); if (n.length) d.append(el('p', 'fraco', 'Amostras: ' + n.map(([a, q]) => `${ASTRO[a].nome} (${q})`).join(', '))); rodape(d, ['Fechar', fecha]); }); }
 function abreMenu() {
   caixa((d) => {
@@ -192,7 +192,8 @@ function dicaFim() { $('falas').hidden = false; }
 function saiDaNave() {
   const a = m.n.astro; if (!m.n.pouso) return; if (eva) { const p = mod(sub(eva.d, m.n.pouso.d)) * a.R; if (p > 0.06 && !m.livre) return diz('Téo', `A nave está a ${dist(p)}. Chega mais perto da escada.`); eva = null; v.eva = null; cam.d = 0.05; guarda(true); return; }
   if (a.id === 'venus') return diz('Lúcia', 'Lá fora faz 464 °C e a pressão esmaga um submarino. Ninguém sai.'); if (a.id === 'terra' && m.n.pouso.h <= 0) return diz('Téo', 'Pousamos no mar. Sem barco, sem passeio.');
-  m.warp = 1; const d0 = m.n.pouso.d, e = uni(cruz([0, 1, 0], d0)), d = uni(soma(d0, esc(e, 0.014 / a.R))); eva = { d, frente: e, quem: 0, h: altura(a, d), vy: 0, ar: 0, vel: 0, passo: 0, giro: 0, max: 0, esforco: 0 }; cam.eaz = 0.35; cam.eel = 0.12; cam.ed = 0.0058; cam.azimute = 0; fechaFicha(); sairMapa();
+  m.warp = 1; const d0 = m.n.pouso.d, e = uni(cruz([0, 1, 0], d0)), d = uni(soma(d0, esc(e, 0.014 / a.R))); const sl = praDentro(m.B, uni(sub(entre(a, ASTRO.sol, m.t).r, m.n.r))), fr = uni(maisK(uni(plano(esc(sl, -1), d)), cruz(d, uni(plano(sl, d))), 0.55));
+  eva = { d, frente: fr, quem: 0, h: altura(a, d), vy: 0, ar: 0, vel: 0, passo: 0, giro: 0, max: 0, esforco: 0 }; cam.eaz = 0.35; cam.eel = 0.12; cam.ed = 0.0058; cam.azimute = 0; fechaFicha(); sairMapa();
   const g = a.g0 * 1000, p = trip.p[0]; diz('Iara', p.tonto > 0.35 ? 'Opa… o chão está balançando. Vou devagar.' : g < 0.5 ? 'Peso quase zero. Um pulo e eu demoro a voltar.' : g < 2.5 ? 'Traje de 100 quilos e pareço leve. Andar pulando é mais fácil!' : g < 5 ? 'Pé no chão. A poeira gruda em tudo.' : 'O traje pesa de verdade aqui. Não vou longe.');
 }
 function andaEva(dt) {
@@ -203,7 +204,7 @@ function andaEva(dt) {
   if (eva.pula && chao) { eva.vy = 2.55 * (1 - 0.4 * tonto); eva.ar = 1e-7; eva.max = 0; } eva.pula = false;
   if (eva.ar > 0) { eva.ar += eva.vy * dt / 1000; eva.vy -= g * dt; if (eva.ar * 1000 > eva.max) eva.max = eva.ar * 1000; }
   const nd = uni(maisK(d, eva.frente, eva.vel * dt / 1000 / a.R)), nh = altura(a, nd); if (!chao || eva.ar) { eva.ar += eva.h - nh; if (eva.ar <= 0) { eva.ar = 0; eva.vy = 0; if (eva.max > 20 && corpo.pulo <= 20) diz('Téo', `${num(eva.max)} metros de pulo! Achei que você ia embora.`); corpo.pulo = Math.max(corpo.pulo, eva.max); som.bip(70, 0.12, 0.3); } }
-  eva.d = nd; eva.chao = nh; eva.h = nh; eva.frente = uni(plano(eva.frente, nd)); eva.passo += eva.vel * dt * 2.3; eva.esforco += ((eva.vel / 4) - eva.esforco) * dt; v.eva = { d: nd, h: nh + eva.ar, giro: 0, frente: eva.frente, passo: eva.passo, vel: Math.min(1, eva.vel / 2.2), ar: suave(0, 0.0006, eva.ar) };
+  eva.d = nd; eva.chao = nh; eva.h = nh; eva.frente = uni(plano(eva.frente, nd)); { const q = Math.floor(eva.passo / Math.PI); eva.passo += eva.vel * dt * 2.3; if (Math.floor(eva.passo / Math.PI) !== q && !eva.ar && eva.vel > 0.15) C.perto.pisa(a, nd, nh, eva.frente, q % 2 ? 1 : -1); } eva.esforco += ((eva.vel / 4) - eva.esforco) * dt; v.eva = { d: nd, h: nh + eva.ar, giro: 0, frente: eva.frente, passo: eva.passo, vel: Math.min(1, eva.vel / 2.2), ar: suave(0, 0.0006, eva.ar) };
   const cl = localPerto(eva.d, 0.25); if (cl && !corpo.visitas.includes(cl.id)) { corpo.visitas.push(cl.id); diz(cl.nome, cl.texto); }
 }
 function finca() { if (!eva) return; const a = m.n.astro, d = uni(maisK(eva.d, eva.frente, 0.0016 / a.R)); corpo.bandeiras.push({ astro: a.id, d, giro: 0.5 }); C.bandeiras(corpo.bandeiras); som.bip(520, 0.25); diz('Iara', a.id === 'terra' ? 'Aqui já era nosso, mas ficou bonito.' : `Bandeira do Brasil ${em(a)}. Chora não, comandante.`); guarda(true); }
@@ -232,34 +233,64 @@ function sairMapa() { v.mapa = false; foco = null; }
 const ACAO = {
   orbitar() { if (piloto.ativo) return assume(); if (eva) return; m.warpAuto = true; m.modo = ''; piloto.orbitar(); som.bip(440, 0.1); }, viajar: () => eva ? diz('Davi', 'Primeiro volta para a nave.') : m.alvo && m.alvo !== m.n.astro && v.mapa ? abreViagem(m.alvo) : abreDestinos(), pousar: abrePouso, sair: saiDaNave,
   dia() { const t0 = m.t; if (!amanhece(0.35)) return; const dt = m.t - t0; for (let i = 0; i < 20; i++) trip.passo(dt / 20, 0.01, m); diz('', `Passaram ${dura(dt)} até o sol subir.`); guarda(); },
-  mapa() { v.mapa = !v.mapa; if (v.mapa) { foco = m.n.astro; cam.mapa = Math.max(m.n.astro.R * 5, mod(m.n.r) * 3); if (eva) v.eva = null; } else foco = null; }, camera() { if (v.mapa) return sairMapa(); if (eva) return; modoCam = modoCam === 'fora' ? 'dentro' : 'fora'; cam.olhaX = cam.olhaY = 0; },
+  mapa() { v.mapa = !v.mapa; if (v.mapa) { foco = m.n.astro; cam.mapa = Math.max(m.n.astro.R * 5, mod(m.n.r) * 3); if (eva) v.eva = null; } else foco = null; }, camera() { if (v.mapa) return sairMapa(); if (eva) return; if (modoCam === 'dentro') return entraCabine(); modoCam = modoCam === 'fora' ? 'dentro' : 'fora'; cam.olhaX = cam.olhaY = 0; },
+  cabine() { if (modoCam === 'cabine') { modoCam = 'fora'; return; } return entraCabine(); },
   missoes: abreMissoes, menu: () => $('caixa').open ? fecha() : abreMenu(), lento: () => ritmo(-1), rapido: () => ritmo(1), corta() { assume(); m.acel = 0; }, mais() { assume(); m.acel = Math.min(1, m.acel + 0.2); }, pula() { if (eva) eva.pula = true; }, finca, coleta,
 };
 document.addEventListener('click', (e) => { const a = e.target.closest?.('[data-a]')?.dataset.a; if (a && jogando) { som.acorda(); ACAO[a](); e.target.blur?.(); } });
 $('forca').oninput = (e) => { assume(); m.acel = +e.target.value / 100; }; $('forca').onchange = (e) => e.target.blur();
 addEventListener('keydown', (e) => {
   if (!jogando || e.ctrlKey || e.altKey || e.metaKey) return; if ($('caixa').open) return; if (/^(INPUT|SELECT)$/.test(e.target.tagName) && /^(Arrow|Tab)/.test(e.code)) return; if (e.code === 'Space' && e.target.tagName === 'BUTTON' && !eva) return; const r = e.repeat; tecla[e.code] = true;
-  const k = { KeyM: 'mapa', KeyV: 'camera', KeyB: 'sair', Escape: 'menu', Comma: 'lento', Period: 'rapido' }[e.code]; if (k && !r) { e.preventDefault(); if (e.code === 'Escape' && !$('ficha').hidden) return fechaFicha(); return ACAO[k](); }
+  const k = { KeyM: 'mapa', KeyV: 'camera', KeyI: 'cabine', KeyB: 'sair', Escape: 'menu', Comma: 'lento', Period: 'rapido' }[e.code]; if (k && !r) { e.preventDefault(); if (e.code === 'Escape' && !$('ficha').hidden) return fechaFicha(); return ACAO[k](); }
   if (eva) { if (e.code === 'Space') { e.preventDefault(); if (!r) eva.pula = true; } if (e.code === 'KeyF' && !r) finca(); if (e.code === 'KeyC' && !r) coleta(); return; }
   if (/^Key[WASDQERFZX]$/.test(e.code)) assume(); if (/^Key[WASDQE]$/.test(e.code)) m.modo = ''; if (e.code === 'KeyZ') m.acel = 1; if (e.code === 'KeyX') m.acel = 0; if (e.code === 'KeyT' && !r) { m.sas = !m.sas; diz('', m.sas ? 'Giro travado.' : 'Giro solto: a nave continua rodando sozinha.'); } if (e.code === 'KeyG' && !r) { m.sobrecarga = !m.sobrecarga; diz('Davi', m.sobrecarga ? 'Limite liberado até 11 g. Quem manda é você, quem sofre somos nós.' : 'Limite de volta a 4 g.'); }
 });
 addEventListener('keyup', (e) => { delete tecla[e.code]; }); addEventListener('blur', () => { tecla = {}; }); addEventListener('resize', () => C?.tamanho()); document.addEventListener('visibilitychange', () => { if (document.hidden && jogando) guarda(); });
-const dedos = new Map(); let pinca = 0;
-$('tela').addEventListener('pointerdown', (e) => { dedos.set(e.pointerId, [e.clientX, e.clientY]); $('tela').setPointerCapture(e.pointerId); pinca = 0; });
-$('tela').addEventListener('pointermove', (e) => { const p = dedos.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size > 1) { const [a, b] = [...dedos.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinca) zoom(pinca / d); pinca = d; return; } const k = 0.005; if (v.mapa) { cam.maz -= dx * k; cam.mel = limita(cam.mel + dy * k, -1.5, 1.5); } else if (eva) { cam.azimute = dx * k * -1 + (cam.azimute || 0); cam.eel = limita(cam.eel + dy * k, -0.35, 1.3); } else if (modoCam === 'dentro') { cam.olhaX = limita(cam.olhaX + dx * k * 0.6, -1.6, 1.6); cam.olhaY = limita(cam.olhaY + dy * k * 0.6, -1, 1); } else { cam.az += dx * k; cam.el = limita(cam.el + dy * k, -1.5, 1.5); } });
+const dedos = new Map(); let pinca = 0, toque = null;
+$('tela').addEventListener('pointerdown', (e) => { dedos.set(e.pointerId, [e.clientX, e.clientY]); $('tela').setPointerCapture(e.pointerId); pinca = 0; toque = [e.clientX, e.clientY, performance.now()]; });
+$('tela').addEventListener('pointerup', (e) => { if (C.interior && toque && Math.hypot(e.clientX - toque[0], e.clientY - toque[1]) < 9 && performance.now() - toque[2] < 500) tocaCabine(e.clientX, e.clientY); toque = null; });
+$('tela').addEventListener('pointermove', (e) => { const p = dedos.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size > 1) { const [a, b] = [...dedos.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinca) zoom(pinca / d); pinca = d; return; } const k = 0.005; if (v.mapa) { cam.maz -= dx * k; cam.mel = limita(cam.mel + dy * k, -1.5, 1.5); } else if (eva) { cam.azimute = dx * k * -1 + (cam.azimute || 0); cam.eel = limita(cam.eel + dy * k, -0.35, 1.3); } else if (modoCam === 'cabine') { cam.olhaX += dx * k * 0.6; cam.olhaY = limita(cam.olhaY + dy * k * 0.6, -1.2, 1.3); } else if (modoCam === 'dentro') { cam.olhaX = limita(cam.olhaX + dx * k * 0.6, -1.6, 1.6); cam.olhaY = limita(cam.olhaY + dy * k * 0.6, -1, 1); } else { cam.az += dx * k; cam.el = limita(cam.el + dy * k, -1.5, 1.5); } });
 for (const t of ['pointerup', 'pointercancel']) $('tela').addEventListener(t, (e) => { dedos.delete(e.pointerId); pinca = 0; });
 function zoom(f) { if (v.mapa) cam.mapa = limita(cam.mapa * f, (foco || m.n.astro).R * 1.3, 1.6e10); else if (eva) cam.ed = limita(cam.ed * f, 0.0025, 0.04); else if (modoCam === 'fora') cam.d = limita(cam.d * f, 0.022, 30); }
 $('tela').addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
 { const M = $('manche'), i = M.firstElementChild, mexe = (e) => { const r = M.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, d = Math.max(1, Math.hypot(x, y)); manche = [x / d, y / d]; i.style.transform = `translate(${manche[0] * 34}px, ${manche[1] * 34}px)`; if (jogando && !eva && Math.hypot(x, y) > 0.3) { assume(); m.modo = ''; } }; M.addEventListener('pointerdown', (e) => { M.setPointerCapture(e.pointerId); mexe(e); M.onpointermove = mexe; }); for (const t of ['pointerup', 'pointercancel']) M.addEventListener(t, () => { M.onpointermove = null; manche = [0, 0]; i.style.transform = ''; }); }
 
+// ---------- cabine ----------
+let pedeCab = null, cabPsi = 0;
+const COMIDA = {
+  feijoada: ['Feijoada de saquinho. A couve ganhou vida própria!', 'Arroz não tem. Sem gravidade, arroz vira enxame.'],
+  acai: ['Açaí pelo canudo. Juro que funciona.', 'Açaí com granola? No espaço é sem. Farelo entra nos olhos.'],
+  farofa: ['Abri a farofa. Agora ela mora no filtro de ar.', 'Avisaram para não abrir. Valeu cada grão.'],
+  cafe: ['Café de canudinho. Está quente, e é o que importa.', 'Sem espuma: aqui as bolhas não sobem.'],
+  tapioca: ['Tapioca não solta farelo. Por isso astronauta gosta de tortilha.', 'Enrolei o que tinha e deu certo.'],
+  pao: ['Pão de queijo inteiro na boca: zero farelo.', 'Engenharia mineira, aprovada para voo.'],
+  brigadeiro: ['Brigadeiro em órbita. Melhor dia da missão.', 'O granulado fugiu… achei. Comi.'],
+  suco: ['Bebi a bolha inteira!', 'O suco vira bola porque a água se agarra nela mesma.'],
+};
+function carregaCabine() { return pedeCab ||= import('./cabine.js').then(async ({ Cabine }) => { const c = new Cabine(C.r, C.q); await c.carrega(() => C.alvo); C.cabine = c; return c; }).catch((e) => { console.error('cabine', e); pedeCab = null; }); }
+function naCabine(liga) { document.body.classList.toggle('cabine', liga); C.interior = liga ? C.cabine : null; }
+async function entraCabine() {
+  if (eva) return diz('Téo', 'Volta para a nave primeiro.'); if (v.mapa) sairMapa(); cam.olhaX = cam.olhaY = 0; if (!C.cabine) { diz('', 'Abrindo a escotilha…'); if (!await carregaCabine()) return diz('', 'A escotilha emperrou. Tente de novo.'); if (eva) return; }
+  // A janela do fundo começa virada para o astro mais perto.
+  const u = qRot(qConj(m.n.q), esc(uni(m.n.r), -1)); cabPsi = m.n.pouso || Math.hypot(u[0], u[2]) < 0.2 ? 0 : Math.atan2(-u[0], -u[2]) + Math.asin(Math.min(1, m.n.astro.R / mod(m.n.r))) * 0.9; modoCam = 'cabine'; if (!entraCabine.ja) { entraCabine.ja = true; diz('Lúcia', m.ga < 0.02 ? 'Entra! Cuidado com a comida voando.' : 'Entra! Está tudo no lugar… até desligarem o motor.'); }
+}
+function tocaCabine(x, y) {
+  const q = C.cabine.toca(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); if (!q) return;
+  if (q.comida) { const c = q.comida; if (m.ga > 2) return diz('Téo', 'Com esse peso todo, nem mastigar dá.'); const vivos = trip.p.map((p, i) => i).filter((i) => trip.p[i].vivo && trip.p[i].apagado <= 0); if (!vivos.length) return; const i = vivos.sort((a, b) => C.cabine.gente[a].bocaEm().distanceTo(c.g.position) - C.cabine.gente[b].bocaEm().distanceTo(c.g.position))[0], p = trip.p[i]; if (p.enjoo > 0.5) return diz(p.f.curto, 'Agora não… meu estômago ficou em outra órbita.'); C.cabine.come(c, i); setTimeout(() => { p.moral = Math.min(1, p.moral + 0.03); som.bip(c.tipo === 'suco' || c.tipo === 'cafe' ? 240 : 150, 0.09, 0.12); const L = COMIDA[c.tipo]; diz(p.f.curto, L[tocaCabine.k = ((tocaCabine.k || 0) + 1) % L.length]); }, 1500); return; }
+  if (q.gata) { som.bip(520, 0.16, 0.07, 'triangle'); setTimeout(() => som.bip(690, 0.22, 0.06, 'triangle'), 130); const L = m.ga < 0.02 ? ['Miau. (Alguém me vira para baixo.)', 'Mrrr. (O pão de queijo passou por aqui e não parou.)', 'Miau! (Cadê o chão?)'] : ['Miau. (A mesa é minha.)', 'Mrrr.', 'Miau? (Já chegamos?)']; return diz('Pantera', L[Math.floor(Math.random() * L.length)]); }
+  abreCorpo(q.pessoa);
+}
+function dadosCabine() { const a = m.n.astro, n = m.n; return { hora: paraData(m.t).toLocaleTimeString('pt-BR', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' }) + ' UTC', cor: a.id === 'terra' ? '#3a6ea8' : a.id === 'marte' ? '#b5603a' : a.id === 'lua' || a.id === 'mercurio' ? '#8d8a86' : '#b79a72', voo: [['Perto de', a.nome], ['Altitude', dist(m.altMar)], ['Velocidade', n.pouso ? '0 m/s' : veloc(mod(n.v))], ['Força G', num(m.ga, 2) + ' g'], ['Motor', num(m.empuxo * 100) + '%'], ['Tanque', num(n.comb / NAVE.tanque * 100) + '%']], vida: [['Ar', '101 kPa'], ['Oxigênio', '20,9%'], ['Cabine', '22 °C'], ['Radiação', num(radiacao(m), 2) + ' mSv/dia'], ['Água', '94% reciclada'], ['Pantera', num(trip.gata.pulso) + ' bpm']], pulsos: trip.p.map((p) => p.pulso) }; }
+
 // ---------- câmera ----------
 function camera(dt) {
-  const n = m.n, a = n.astro; $('janela').hidden = true; v.dentro = false; v.fov = 55; v.exp = 1.12 + 0.18 * (C.dia || 0);
+  const n = m.n, a = n.astro; $('janela').hidden = true; v.dentro = false; if ((modoCam === 'cabine' && !v.mapa && !eva) !== !!C.interior) naCabine(!C.interior && !!C.cabine); v.fov = 55; v.exp = 1.12 + 0.18 * (C.dia || 0);
   if (v.mapa) { const f = foco || a, c = entre(a, f, m.t).r, cz = Math.cos(cam.mel), z = [cz * Math.cos(cam.maz), Math.sin(cam.mel), cz * Math.sin(cam.maz)], x = uni(cruz([0, 1, 0], z)); v.cam = maisK(c, z, cam.mapa); v.q = qBase(x, cruz(z, x), z); return; }
   if (eva) {
-    const B = m.B, d = eva.d, f = uni(plano(eva.olha || eva.frente, d)); let o = f; if (cam.azimute) { o = uni(qRot(qEixo(d, cam.azimute), f)); cam.azimute = 0; } eva.olha = o; const tr = esc(o, -1), dir = soma(esc(tr, Math.cos(cam.eel)), esc(d, Math.sin(cam.eel))), alvo = esc(d, a.R + eva.h + eva.ar + 0.00155), lado = cruz(o, d); let p = maisK(maisK(alvo, dir, cam.ed), lado, cam.ed * 0.14); const pu = uni(p), hm = altura(a, pu) + a.R + 0.0005; if (mod(p) < hm) p = esc(pu, hm); const t = trip.p[0].tonto; v.cam = praFora(B, p); const z = uni(praFora(B, sub(p, maisK(alvo, lado, cam.ed * 0.14)))), y0 = praFora(B, d), x = uni(cruz(y0, z)); v.q = qMul(qBase(x, cruz(z, x), z), qEixo([0, 0, 1], Math.sin(tempo * 0.9) * 0.12 * t)); return;
+    const B = m.B, d = eva.d, f = uni(plano(eva.olha || eva.frente, d)); let o = f; if (cam.azimute) { o = uni(qRot(qEixo(d, cam.azimute), f)); cam.azimute = 0; } eva.olha = o; const tr = esc(o, -1), dir = soma(esc(tr, Math.cos(cam.eel)), esc(d, Math.sin(cam.eel))), alvo = esc(d, a.R + eva.h + eva.ar + 0.00105), lado = cruz(o, d); eva.longe = cam.ed; let p = maisK(maisK(alvo, dir, cam.ed), lado, cam.ed * 0.14); const pu = uni(p), hm = altura(a, pu) + a.R + 0.0005; if (mod(p) < hm) p = esc(pu, hm); const t = trip.p[0].tonto; v.cam = praFora(B, p); const z = uni(praFora(B, sub(p, maisK(alvo, lado, cam.ed * 0.14)))), y0 = praFora(B, d), x = uni(cruz(y0, z)); v.q = qMul(qBase(x, cruz(z, x), z), qEixo([0, 0, 1], Math.sin(tempo * 0.9) * 0.12 * t)); return;
   }
   const treme = Math.min(1, (m.empuxo * 0.25 + Math.min(1, m.rhoV / 20000) * 0.8) * (m.densidade(a, m.altMar) > 1e-4 ? 1 : 0.35)), s = (k) => Math.sin(tempo * k) * treme;
+  if (modoCam === 'cabine') { const K = C.cabine, g = qMul(n.q, qEixo([0, 1, 0], cabPsi)), sl = qRot(qConj(g), uni(sub(entre(a, ASTRO.sol, m.t).r, n.r))); K.quadro(dt, { g: m.ga, sol: sl, luz: Math.min(1, C.luz.intensity / 3.4), trip, olhaX: cam.olhaX, olhaY: cam.olhaY, asp: innerWidth / innerHeight, treme: m.empuxo > 0 || m.rhoV > 100 ? treme : 0, dados: dadosCabine }); v.dentro = true; v.fov = K.c.fov; v.cam = maisK(n.r, qRot(n.q, [0, 1, 0]), 0.0045); v.q = qMul(g, K.c.quaternion.toArray()); return; }
   if (modoCam === 'dentro') { const X = qRot(n.q, [1, 0, 0]), Y = qRot(n.q, [0, 1, 0]), Z = qRot(n.q, [0, 0, 1]); v.dentro = true; $('janela').hidden = false; v.fov = 68; v.cam = maisK(n.r, Y, 0.0065); v.q = qMul(qMul(qMul(qBase(X, Z, esc(Y, -1)), qEixo([0, 1, 0], cam.olhaX)), qEixo([1, 0, 0], cam.olhaY)), qEixo([0, 0, 1], s(71) * 0.004)); v.cam = maisK(v.cam, X, s(83) * 4e-6); return; }
   const u = uni(n.r), e = uni(Math.abs(u[1]) > 0.999 ? cruz([1, 0, 0], u) : cruz([0, 1, 0], u)), f = cruz(u, e), dir = soma(esc(u, Math.sin(cam.el)), esc(soma(esc(e, Math.cos(cam.az)), esc(f, Math.sin(cam.az))), Math.cos(cam.el))); let p = maisK(n.r, dir, cam.d);
   if (a.tipo === 'rochoso' && mod(p) - a.R < 30) { const pu = uni(p), h = altura(a, m.dirCorpo(p)) + a.R + 0.0016; if (mod(p) < h) p = esc(pu, h); } v.cam = soma(p, esc(e, s(77) * cam.d * 0.0025)); const z = uni(sub(p, n.r)), x = uni(cruz(u, z)); const y = cruz(z, x); v.q = qBase(x, y, z); v.cam = maisK(v.cam, y, -cam.d * 0.1); if (a.tipo === 'rochoso' && mod(v.cam) - a.R < 1) { const pu = uni(v.cam), h = altura(a, m.dirCorpo(v.cam)) + a.R + 0.001; if (mod(v.cam) < h) v.cam = esc(pu, h); } void dt;
@@ -279,7 +310,7 @@ function laco(t) {
   requestAnimationFrame(laco); const real = (t - ant) / 1000 || 0.016, dt = Math.min(0.05, real); ant = t; tempo += dt;
   try { quadro(dt); } catch (e) { if (!laco.err) { laco.err = 1; console.error(e); diz('', 'Algo falhou no jogo. A viagem está guardada; recarregue a página.', 'perigo'); } }
   // Resolução acompanha o fôlego do computador.
-  if (real < 0.5) { quadros++; soma_ += real; } if (quadros > 50) { const md = soma_ / quadros * 1000; quadros = soma_ = 0; if (tempo - ultTam > 4) { const p = C.q.px; if (md > 30 && p > 0.5) C.q.px = Math.max(0.5, p * 0.84); else if (md < 17.5 && p < C.teto && !C.subiu) { C.q.px = Math.min(C.teto, p * 1.12); C.subiu = md > 15; } if (C.q.px !== p) { ultTam = tempo; C.tamanho(); } } }
+  if (real < 1.5) { quadros++; soma_ += real; } if (quadros > 50 || soma_ > 3) { const md = soma_ / quadros * 1000; quadros = soma_ = 0; if (tempo - ultTam > 4) { const p = C.q.px, piso = Math.min(C.teto, 0.8); if (md > 30 && p > 1.01) C.q.px = Math.max(1, p * 0.84); else if (md > 34 && C.q.aa > 2) { C.q.aa = 2; ultTam = tempo; C.tamanho(); } else if (md > 38 && p > piso) C.q.px = Math.max(piso, p * 0.9); else if (md < 17.5 && p < C.teto && !C.subiu) { C.q.px = Math.min(C.teto, p * 1.12); C.subiu = md > 15; } if (C.q.px !== p) { ultTam = tempo; C.tamanho(); } } }
 }
 function quadro(dt) {
   const parado = $('caixa').open;
@@ -293,8 +324,8 @@ function quadro(dt) {
   } else if (jogando && !parado) eventos();
   else if (!jogando) { m.segue(); cam.az += dt * 0.02; }
   camera(dt); const u = C.final.uniforms, f = trip.fx, x = v.mapa ? 0 : 1; u.uTunel.value = f.tunel * x; u.uCinza.value = f.cinza * x; u.uVerm.value = f.verm * x; u.uTurvo.value = f.turvo * x; C.desenha(m, v, dt);
-  if (jogando) { som.musica(dt, m.n.astro, m.empuxo); marcas(); const ar = m.densidade(m.n.astro, m.altMar); som.quadro(dt, { empuxo: m.empuxo, ar: ar > 1e-3, fora: !!eva, vento: m.rhoV / 30000, carga: trip.voo.carga || 0, pulso: trip.voo.pulso }); if (++quadro.k % 2 === 0) rostos.quadro(trip, tempo); if (tempo - ultHud > 0.09) { ultHud = tempo; hud(); } if (tempo - ultGuarda > 15 && !parado) { ultGuarda = tempo; guarda(); } }
+  if (jogando) { som.musica(dt, m.n.astro, m.empuxo); marcas(); const ar = m.densidade(m.n.astro, m.altMar); som.quadro(dt, { empuxo: m.empuxo, ar: ar > 1e-3, fora: !!eva, vento: m.rhoV / 30000, carga: trip.voo.carga || 0, pulso: trip.voo.pulso }); if (++quadro.k % 2 === 0 && !C.interior) rostos.quadro(trip, tempo); if (tempo - ultHud > 0.09) { ultHud = tempo; hud(); } if (tempo - ultGuarda > 15 && !parado) { ultGuarda = tempo; guarda(); } }
 }
 quadro.k = 0;
-if (location.hostname === 'localhost') window.jogo = { get m() { return m; }, get C() { return C; }, get trip() { return trip; }, get eva() { return eva; }, get corpo() { return corpo; }, v, cam, ACAO, quadro, salta, pousaJa, LOCAIS, ASTRO, piloto: () => piloto, tecla: () => tecla, deLatLon, paraLatLon };
+if (location.hostname === 'localhost') window.jogo = { get m() { return m; }, get C() { return C; }, get trip() { return trip; }, get eva() { return eva; }, get corpo() { return corpo; }, v, cam, ACAO, quadro, salta, pousaJa, LOCAIS, ASTRO, piloto: () => piloto, tecla: () => tecla, toca: tocaCabine, deLatLon, paraLatLon };
 abre().catch((e) => { console.error(e); $('carrega').textContent = 'Não consegui carregar os dados do jogo. Recarregue a página.'; });

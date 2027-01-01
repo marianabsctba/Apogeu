@@ -49,7 +49,7 @@ ${AR}
 ${RUIDO}
 ${RUIDO_D}
 varying vec3 vP; uniform float uR, uTempo, uNivelMix; uniform vec2 uReal; uniform mat3 uRot; uniform sampler2D uMapa, uNormal, uLuzes, uNuvens, uAnel;
-uniform vec4 uOcl[4]; uniform vec2 uAnelR; uniform vec4 uNave; uniform vec3 uNaveEixo; uniform vec4 uGente; uniform vec3 uGenteEixo; uniform vec3 uBrilho;
+uniform vec4 uOcl[4]; uniform vec2 uAnelR; uniform vec4 uNave; uniform vec3 uNaveEixo; uniform vec4 uGente, uMemA[7]; uniform vec3 uGenteEixo, uMemB[7]; uniform vec3 uBrilho;
 #ifdef CHAO
 centroid varying vec4 vCor; varying vec3 vDet, vN; centroid varying vec3 vTr, vEsp;
 #endif
@@ -105,7 +105,7 @@ void main() {
   #ifdef GAS
   { vec3 q = b * vec3(1.0, 3.0, 1.0); float perto = 1.0 - smoothstep(0.02, 0.5, t); float n = rd(q * 90.0 + uTempo, 1e5) + 0.5 * rd(q * 210.0 - uTempo, 1e5) + 0.25 * rd(q * 520.0, 1e5) + 0.15 * rd(q * 1400.0, 1e5) - 0.95; alb *= 1.0 + n * 0.16 * (0.35 + perto); }
   #endif
-  vec3 sol = luzNoPonto(p * max(1.0, 1.0 / length(p) ));
+  float contato = 1.0; vec3 sol = luzNoPonto(p * max(1.0, 1.0 / length(p) ));
   float nl = dot(Nn, uSol), ng = dot(up, uSol);
   // Sombras de luas e anéis.
   for (int i = 0; i < 4; i++) if (uOcl[i].w > 0.0) { vec3 o = uOcl[i].xyz - p; float k = dot(o, uSol); if (k > 0.0) { float q = length(o - uSol * k), pe = k * 0.00465 * uOcl[i].w * 0.0 + k * uBrilho.z; sol *= 1.0 - smoothstep(uOcl[i].w + pe, max(uOcl[i].w - pe, 0.0), q) * 0.97; } }
@@ -117,7 +117,9 @@ void main() {
   #endif
   #ifdef CHAO
   // Sombra de quem está a pé.
-  if (uGente.w > 0.0) { vec3 o = uGente.xyz - vP; float k = dot(o, uSol); vec3 e = uGenteEixo; vec3 oo = o - uSol * k, ee = e - uSol * dot(e, uSol); float h = clamp(-dot(oo, ee) / max(dot(ee, ee), 1e-6), -uGente.w, uGente.w * 0.75); float q = length(oo + ee * h), ra = uGente.w * 0.29; if (k > -uGente.w) sol *= 1.0 - 0.92 * smoothstep(ra + abs(k) * 0.006 + 0.00003, max(ra - abs(k) * 0.006 - 0.00003, 0.0), q); }
+  if (uMemA[0].w > 0.0 && dist < 0.05) { float luz = 1.0; for (int i = 0; i < 7; i++) { vec3 o = uMemA[i].xyz - vP, e = uMemB[i]; float k = dot(o, uSol), w = dot(e, uSol); vec3 oo = o - uSol * k, ee = e - uSol * w; float h = clamp(-dot(oo, ee) / max(dot(ee, ee), 1e-12), 0.0, 1.0), kk = k + w * h, q = length(oo + ee * h), ra = uMemA[i].w, pe = abs(kk) * 0.0055 + 0.000006; if (kk > -ra) luz = min(luz, 1.0 - 0.95 * smoothstep(ra + pe, max(ra - pe, 0.0), q)); }
+    // O corpo tapa o céu bem junto dos pés.
+    float pe0 = min(length(uMemA[2].xyz + uMemB[2] - vP), length(uMemA[4].xyz + uMemB[4] - vP)); contato = 1.0 - 0.6 * smoothstep(0.00045, 0.00008, pe0); sol *= luz; }
   // Sombra da nave no chão.
   if (uNave.w > 0.0) { vec3 o = uNave.xyz - vP; float k = dot(o, uSol); vec3 e = uNaveEixo; float w = dot(e, uSol); vec3 oo = o - uSol * k, ee = e - uSol * w; float L = dot(ee, ee), h = clamp(-dot(oo, ee) / max(L, 1e-6), -uNave.w, uNave.w * 0.8); float q = length(oo + ee * h), ra = uNave.w * 0.24; if (k > -uNave.w) sol *= 1.0 - 0.94 * smoothstep(ra + k * 0.005 + 0.0003, max(ra - k * 0.005 - 0.0003, 0.0), q); }
   #endif
@@ -125,7 +127,7 @@ void main() {
   float dif = max(nl, 0.0) * smoothstep(-0.03, 0.06, ng + 0.03);
   float ls = uRa <= 1.0 ? 2.0 * dif / (dif + max(dot(Nn, -d), 0.05) + 0.12) : dif; dif = uRa <= 1.0 ? mix(dif, ls * 0.62, 0.6) : dif;
   vec3 amb = uBR * uHR + uBM * uHM; amb = amb / (1.0 + amb); float dia = smoothstep(-0.12, 0.45, ng);
-  vec3 cor = alb * uLuz * (sol * dif + amb * dia * 0.42 * (0.6 + 0.4 * dot(Nn, up)) + 0.0025 + uBrilho.y * 0.03);
+  vec3 cor = alb * uLuz * (sol * dif + contato * amb * dia * 0.42 * (0.6 + 0.4 * dot(Nn, up)) + 0.0025 + uBrilho.y * 0.03);
   #ifdef CRATERA
   cor *= mix(1.0, 0.66, smoothstep(0.002, 0.03, t)); // A câmera fecha um pouco a lente fora do chão.
   #endif
@@ -208,7 +210,7 @@ export class Planetas {
       uCentro: { value: new T.Vector3() }, uSol: { value: new T.Vector3(1, 0, 0) }, uLuz: { value: 1 }, uR: { value: a.R }, uRot: { value: new T.Matrix3() }, uTempo: { value: 0 },
       uBR: { value: v3(c ? c.r.map((x) => x * a.R) : [0, 0, 0]) }, uBM: { value: v3(c ? c.m.map((x) => x * a.R) : [0, 0, 0]) }, uBE: { value: v3(c ? (c.e || c.m.map((x) => x * 1.1)).map((x) => x * a.R) : [0, 0, 0]) }, uHR: { value: c ? c.hr / a.R : 1 }, uHM: { value: c ? c.hm / a.R : 1 }, uRa: { value: c ? 1 + c.topo / a.R : 0 }, uG: { value: c ? c.g : 0 },
       uMapa: { value: this.cinza }, uNormal: { value: this.vazio }, uLuzes: { value: null }, uNuvens: { value: null }, uAnel: { value: null }, uAnelR: { value: new T.Vector2(1, 2) },
-      uOcl: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uNave: { value: new T.Vector4() }, uNaveEixo: { value: new T.Vector3(0, 1, 0) }, uGente: { value: new T.Vector4() }, uGenteEixo: { value: new T.Vector3(0, 1, 0) }, uBrilho: { value: new T.Vector3(1, 0, 0.001) },
+      uOcl: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uNave: { value: new T.Vector4() }, uNaveEixo: { value: new T.Vector3(0, 1, 0) }, uGente: { value: new T.Vector4() }, uMemA: { value: Array.from({ length: 7 }, () => new T.Vector4()) }, uMemB: { value: Array.from({ length: 7 }, () => new T.Vector3()) }, uGenteEixo: { value: new T.Vector3(0, 1, 0) }, uBrilho: { value: new T.Vector3(1, 0, 0.001) },
     };
     const def = { PASSOS: this.passos }; if (a.tipo === 'gasoso') def.GAS = 1; if (a.id === 'terra') { def.LUZES = 1; def.NUVENS = 1; } if (a.id === 'saturno') def.ANEL = 1; if (REAIS[a.id]) { def.REAL = 1; if (a.id === 'lua' || a.id === 'mercurio') def.CRATERA = 1; u.uReal = { value: new T.Vector2(...REAIS[a.id]) }; }
     const mat = (o) => new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_ASTRO, uniforms: o.u || u, defines: { ...def, ...o.d } });
@@ -261,6 +263,8 @@ export class Planetas {
     }
     this.limpa();
   }
+  // Tronco, pernas e braços de quem está a pé, para a sombra no chão ter forma de gente.
+  membros(id, astro) { const u = this.corpos[id]?.u; if (!u) return; if (!astro?.membros) { u.uMemA.value[0].w = 0; return; } astro.g.updateMatrixWorld(true); astro.membros(u.uMemA.value, u.uMemB.value); }
   chao(k, p, B, D) {
     const a = k.a, cam = [-dot(p, B.X), -dot(p, B.Y), -dot(p, B.Z)], lista = []; let ok = true;
     const Lm = Math.max(3, Math.ceil(Math.log2(a.R * 1.5708 / N / 0.0016))), u = uni(cam), hor = Math.acos(Math.min(1, a.R / Math.max(D, a.R * 1.000001))) + Math.acos(a.R / (a.R + Math.min(12, a.R * 0.03)));

@@ -1,5 +1,6 @@
 # Gera a tripulação com MakeHuman (extensão MPFB, peças CC0) no Blender 4.2.
 # Uso: blender -b --factory-startup -P gerar-gente.py -- <pasta de saída> [ids...]
+# Com CORPO=1 no ambiente, gera o corpo inteiro com esqueleto (arquivos <id>-corpo).
 # Para cada pessoa grava <id>.json + <id>.bin (malhas com expressões) e as texturas em PNG.
 import bpy, sys, os, glob, json, array
 import addon_utils
@@ -13,6 +14,7 @@ import numpy as np
 
 args = sys.argv[sys.argv.index("--") + 1:]
 SAIDA, SO = args[0], set(args[1:])
+CORPO = os.environ.get("CORPO") == "1"
 os.makedirs(SAIDA, exist_ok=True)
 DADOS = LocationService.get_user_data()
 ALVOS = os.path.join(LocationService.get_mpfb_data("targets"))
@@ -89,6 +91,7 @@ def faz(s):
             except RuntimeError as e:
                 print("SEM", k)
         bpy.context.view_layer.update()
+    rig = HumanService.add_builtin_rig(base, "game_engine") if CORPO else None
     HumanService.set_character_skin(achar("skins", s["pele"], "mhmat"), base, skin_type="GAMEENGINE")
     partes = [("pele", base, None)]
     for nome, tipo, qual, classe in [("olhos", "eyes", "high-poly", "Eyes"), ("sobrancelha", "eyebrows", s["sobr"], "Eyebrows"), ("cilios", "eyelashes", "eyelashes01", "Eyelashes"), ("cabelo", "hair", s["cabelo"], "Hair"), ("roupa", "clothes", s["roupa"], "Clothes")]:
@@ -119,13 +122,19 @@ def faz(s):
             morf[n][ex] = coords(o) - neutro[n]
         for k in nomes:
             base.shape_key_remove(base.data.shape_keys.key_blocks[k])
-    topo = neutro["pele"][:13380, 1].max(); corte = topo - 0.47
+    topo = neutro["pele"][:13380, 1].max(); corte = -9 if CORPO else topo - 0.47; nome_arq = s["id"] + ("-corpo" if CORPO else "")
     info = {"id": s["id"], "topo": float(topo), "partes": [], "expr": list(EXPR)}; dados = bytearray()
 
     def poe(a):
         while len(dados) % 4:
             dados.append(0)
         i = len(dados); dados.extend(a.tobytes()); return [i, int(a.size)]
+    ossos = [b.name for b in rig.data.bones] if rig else []
+    if rig:
+        info["ossos"] = []
+        for b in rig.data.bones:
+            h = rig.matrix_world @ b.head_local; t = rig.matrix_world @ b.tail_local
+            info["ossos"].append([b.name, ossos.index(b.parent.name) if b.parent else -1, [round(h.x, 4), round(h.z - float(topo), 4), round(-h.y, 4)], [round(t.x, 4), round(t.z - float(topo), 4), round(-t.y, 4)]])
     for n, o, _ in partes:
         me = o.data; uv = me.uv_layers.active.data; P = neutro[n]; mapa = {}; idx = []; vs = []; uvs = []
         for f in me.polygons:
@@ -148,14 +157,23 @@ def faz(s):
             if n == "pele":
                 a, b = uvs.min(0), uvs.max(0); x0, y0, x1, y1 = [int(max(0, z)) for z in (a[0] * W - 4, a[1] * H - 4, b[0] * W + 4, b[1] * H + 4)]; x1, y1 = min(W, x1), min(H, y1)
                 uvs = (uvs * [W, H] - [x0, y0]) / [x1 - x0, y1 - y0]; uvs = uvs.astype(np.float32)
-            rec = px[y0:y1, x0:x1]; nova = bpy.data.images.new("t_" + n, x1 - x0, y1 - y0, alpha=True); nova.pixels.foreach_set(rec.ravel().copy()); nova.filepath_raw = os.path.join(SAIDA, f"{s['id']}-{n}.png"); nova.file_format = "PNG"; nova.save(); tex = f"{s['id']}-{n}"
+            rec = px[y0:y1, x0:x1]; nova = bpy.data.images.new("t_" + n, x1 - x0, y1 - y0, alpha=True); nova.pixels.foreach_set(rec.ravel().copy()); nova.filepath_raw = os.path.join(SAIDA, f"{nome_arq}-{n}.png"); nova.file_format = "PNG"; nova.save(); tex = f"{nome_arq}-{n}"
         p = P[vs].copy(); p[:, 1] -= topo; part = {"nome": n, "tex": tex, "pos": poe(p.astype(np.float32)), "uv": poe(uvs), "idx": poe(np.array(idx, np.uint16 if len(vs) < 65536 else np.uint32)), "morf": {}}
+        if rig:
+            nomes = {g.index: ossos.index(g.name) for g in o.vertex_groups if g.name in ossos}; si = np.zeros((len(vs), 4), np.uint8); sw = np.zeros((len(vs), 4), np.float32)
+            for i, q in enumerate(vs):
+                w = sorted(((x.weight, nomes[x.group]) for x in me.vertices[int(q)].groups if x.group in nomes and x.weight > .01), reverse=True)[:4]
+                for k, (a, b) in enumerate(w):
+                    si[i, k] = b; sw[i, k] = a
+                if not w:
+                    si[i, 0] = ossos.index("head"); sw[i, 0] = 1
+            sw /= sw.sum(1, keepdims=True); part["si"] = poe(si); part["sw"] = poe(np.round(sw * 255).astype(np.uint8))
         for ex in EXPR:
             d = morf[n][ex][vs]; m = float(np.abs(d).max())
             if m > 1e-5:
                 part["morf"][ex] = {"esc": m, "d": poe(np.round(d / m * 32767).astype(np.int16))}
         info["partes"].append(part); print("PARTE", s["id"], n, len(vs), len(idx) // 3, tex, {k: round(v["esc"], 4) for k, v in part["morf"].items()})
-    open(os.path.join(SAIDA, s["id"] + ".bin.gz"), "wb").write(__import__("gzip").compress(dados, 9, mtime=0)); json.dump(info, open(os.path.join(SAIDA, s["id"] + ".json"), "w"))
+    open(os.path.join(SAIDA, nome_arq + ".bin.gz"), "wb").write(__import__("gzip").compress(dados, 9, mtime=0)); json.dump(info, open(os.path.join(SAIDA, nome_arq + ".json"), "w"))
 
 
 for s in GENTE:
